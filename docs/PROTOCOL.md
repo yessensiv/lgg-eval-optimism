@@ -22,3 +22,11 @@ All sites receive a C fold, including a site below `min_patients_per_site`. Coun
 ## Split manifests
 
 `folds.csv` records patient and slice counts plus the sites in every role. `assignments.csv` records each slice's role. Reproduce the split before training with `python -m ml.plan_splits --data real --strict`. Use `--data synthetic` to check the split logic against generated images.
+
+## Training and selection
+
+The default preprocessing resizes the input to the model grid, carries forward the native nonzero brain footprint, then computes a z-score per channel over the brain pixels in that slice. The background remains zero. In the optional patient ablation, per-channel moments pool the brain pixels from one patient's slices within one role. This prevents a test slice from affecting training normalization even in A.
+
+Only training uses geometric augmentation. Validation compares candidate thresholds using mean Dice across slices with positive native ground truth. The implementation projects model probabilities onto the native mask grid before thresholding. Ties in threshold score prefer the candidate closest to 0.5, then the smaller threshold. The best validation epoch determines the checkpoint. Its held-out predictions store TP, FP, FN and TN in native pixels. Both-empty slice Dice is 1.0.
+
+In per-slice predictions, `site_low_n` and its alias `low_n` describe the patient's actual tissue source site. `fold_low_n` describes the held-out or size-matched group. These flags can differ in a B_matched fold.

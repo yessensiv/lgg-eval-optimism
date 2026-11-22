@@ -6,6 +6,7 @@
 /results/checkpoints/*
 !/results/checkpoints/.gitkeep
 /results/runs/
+/results/real/
 /results/synthetic/
 *.pth
 *.pt
