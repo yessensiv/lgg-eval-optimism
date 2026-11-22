@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase 6 passed its TestClient gate. Resume at Phase 7. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88). The machine's earlier network restriction was resolved for installation by the user.
+Phase 7 passed its available checks. The frontend production build remains unverified under the documented offline-build exception. Resume at Phase 8. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88).
 
 | Phase | Status |
 | --- | --- |
@@ -13,7 +13,7 @@ Phase 6 passed its TestClient gate. Resume at Phase 7. The repository uses its i
 | 4 · Audits | Verified both planted effects in end-to-end synthetic smoke |
 | 5 · Clinical pixel analytics | Verified native geometry, brain proxy, conditional calibration and contours |
 | 6 · FastAPI | Verified using TestClient, a randomly initialized fixture and three independently trained synthetic demo checkpoints |
-| 7 · Dashboard | Pending |
+| 7 · Dashboard | Implemented. Eight Node tests passed. Registry DNS prevented installing Next.js and verifying the production build and browser rendering. |
 | 8 · Documentation | Pending |
 
 ## Executed checks
@@ -57,3 +57,9 @@ The primary-model smoke cohort produced 892 held-out predictions across four pro
 ## Phase 6 verification
 
 180 tests passed in 54.85 seconds, including all 12 backend tests. Ruff passed. Verified checksum-verified demo artifacts, native-grid preprocessing/thresholding, PNG/JPEG/TIFF handling and errors. The in-process HTTP client exercised the server using all three trained synthetic demo artifacts; health, metrics and each predict call returned HTTP 200. The real metrics endpoint correctly reported generated=false. Request outcomes and sample returned PNGs are in results/synthetic/api-example. Windows asyncio loopback socket initialization blocked in this execution environment even for an empty control app. The tests use genuine FastAPI TestClient with a socket-free wakeup mechanism on Windows; a live TCP service has not been verified here.
+
+## Phase 7 verification
+
+The full Python suite passed 180 tests in 49.28 seconds. Ruff and all eight Node tests passed. The Node tests cover multipart uploads, pending metrics, invalid payloads, independent comparison results, checkpoint errors and stale responses after file replacement. Run `node --test frontend/tests/api.test.mjs frontend/tests/predictions.test.mjs` from the repository root. The dashboard shows native PNG images supplied by the API. The page labels demo provenance and provides a persistent research-use disclaimer.
+
+The repo-local installer used Node v24.19.0 and npm 11.17.0. Dependency installation failed with ENOTFOUND for registry.npmjs.org. The requested npm production build was invoked and exited because the Next.js executable was unavailable. See results/local-checks/phase7-npm-install.log and phase7-next-build.log. Browser rendering remains unverified. To repeat with registry access, activate .venv, run `python -m scripts.setup_frontend`, then `npm --prefix frontend run build`.
