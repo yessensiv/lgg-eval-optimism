@@ -8,6 +8,7 @@ Its payload is not read because reporting consumes saved predictions, never weig
 
 import json
 import re
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -15,8 +16,21 @@ import pandas as pd
 from pandas.api.types import is_bool_dtype, is_integer_dtype
 from PIL import Image
 
+from ml.fold_provenance import (
+    ENV_PACKAGES,
+    OPTIONAL_ENCODER_PACKAGE,
+    historical_sources,
+    same_training_sources,
+)
 from ml.metrics import pixel_counts
-from ml.run_protocols import _digest_file, _expected_artifacts, study_fingerprint
+from ml.run_protocols import (
+    Job,
+    _digest_file,
+    _expected_artifacts,
+    _signature,
+    code_fingerprint,
+    study_fingerprint,
+)
 from ml.splits import PROTOCOLS, make_folds
 from ml.training_config import MODELS
 
@@ -33,6 +47,11 @@ def _require(condition, message):
 
 def _read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _package_versions(log):
+    # Python distribution metadata permits hyphens, periods and underscores as aliases.
+    return {re.sub(r"[-_.]+", "-", k).lower(): v for k, v in log.get("packages", {}).items()}
 
 
 def _truth_table(index):
@@ -82,7 +101,40 @@ def _published_run(directory, dataset, identity):
     _require(tuple(log[k] for k in keys) == identity and config["protocol"] == identity[0],
              f"Run identity mismatch: {directory}")
     _require(re.fullmatch(r"[0-9a-f]{64}", manifest["signature"]), f"Invalid run signature: {directory}")
-    return manifest.get("dataset_sha256"), log
+    return manifest, log
+
+
+def _verify_training(manifest, log, fold, data_hash, current_code, directory):
+    """Bind the cohort and effective training setup to the published cryptographic signature."""
+    cfg = {k: v for k, v in log["config"].items() if k not in ("protocol", "dataset")}
+    job = Job(log["protocol"], log["model_name"], log["seed"], fold)
+    packages = _package_versions(log)
+    versions = {k: packages.get(k.lower()) for k in ENV_PACKAGES}
+    device = log.get("device")
+    run_env = {"device": device, "versions": versions, "dataset_sha256": data_hash}
+    recorded_data = manifest.get("dataset_sha256")
+    if recorded_data is not None:
+        _require(recorded_data == data_hash, f"Source cohort checksum mismatch: {directory}")
+    if "manifest_version" in manifest:
+        _require(manifest["manifest_version"] == 2, f"Unknown CV manifest version: {directory}")
+        code = manifest.get("code_sha256", "")
+        versions[OPTIONAL_ENCODER_PACKAGE] = packages.get(OPTIONAL_ENCODER_PACKAGE)
+        _require(isinstance(code, str) and re.fullmatch(r"[0-9a-f]{64}", code) and device
+                 and all(versions[k] for k in ENV_PACKAGES)
+                 and all(manifest.get(k) == v for k, v in run_env.items()),
+                 f"Training provenance disagrees with publication: {directory}")
+        _require(_signature(job, cfg, {**run_env, "code_sha256": code}) == manifest["signature"],
+                 f"Training signature mismatch: {directory}")
+        return "manifest_verified", code
+    if device and all(versions.values()):
+        for code, snapshot in historical_sources(log.get("git_hash"), log.get("git_dirty")):
+            if _signature(job, cfg, {**run_env, "code_sha256": code}) == manifest["signature"]:
+                return "legacy_signature_verified", current_code if same_training_sources(snapshot, job.model) else code
+        _require(False, f"Cannot verify legacy training signature against source cohort and recorded software: {directory}")
+    # Pre-provenance fixture archives can still exercise synthetic reporting, but
+    # cannot establish the identity of the image pixels used for a fit.
+    _require(log["config"]["dataset"] == "synthetic", f"Unverifiable legacy training provenance: {directory}")
+    return "legacy_counts_only", None
 
 
 def _predictions(directory, log, fold, expected, truth, site_sizes):
@@ -156,7 +208,9 @@ def load_oof(roots: list[Path], index: pd.DataFrame, *, dataset: str, model=None
     roots = [Path(root).resolve() for root in roots]
     _require(roots and len(set(roots)) == len(roots), "Expected distinct CV preset directories")
     truth = _truth_table(index)
-    data_hash = None
+    data_hash = study_fingerprint(index)
+    current_code = code_fingerprint()
+    evidence = {"manifest_verified": 0, "legacy_signature_verified": 0, "legacy_counts_only": 0}
     site_sizes = index.groupby("site").patient.nunique()
     frames, samples, plans, seen, settings = [], [], {}, set(), {}
     for root in roots:
@@ -169,18 +223,13 @@ def load_oof(roots: list[Path], index: pd.DataFrame, *, dataset: str, model=None
                 continue
             _require(identity not in seen, f"Duplicate protocol/model/seed/fold: {identity}")
             seen.add(identity)
-            recorded_hash, log = _published_run(directory, dataset, identity)
-            if recorded_hash is not None:
-                if data_hash is None:
-                    data_hash = study_fingerprint(index)
-                _require(recorded_hash == data_hash, f"Source cohort checksum mismatch: {directory}")
+            manifest, log = _published_run(directory, dataset, identity)
             cfg = log["config"]
             # Require like-for-like fits across protocols and seeds for the same model.
             fitting = {k: cfg[k] for k in (
                 "image_size", "normalization", "training", "dataset_seed", "k_folds",
                 "validation_fraction", "min_patients_per_site",
             )}
-            _require(settings.setdefault(name, fitting) == fitting, f"Incompatible training settings: {name}")
             key = (protocol, name, seed)
             if key not in plans:
                 plans[key] = make_folds(
@@ -189,6 +238,15 @@ def load_oof(roots: list[Path], index: pd.DataFrame, *, dataset: str, model=None
                 )
             _require(fold_no < len(plans[key]), f"Unexpected fold number: {directory}")
             fold = plans[key][fold_no]
+            verification, code = _verify_training(manifest, log, fold, data_hash, current_code, directory)
+            evidence[verification] += 1
+            packages = _package_versions(log)
+            fitting.update(training_code=code, device=log.get("device"),
+                           versions={k: packages.get(k.lower()) for k in ENV_PACKAGES},
+                           encoder_weights_used=log.get("encoder_weights_used"), amp=log.get("amp"))
+            if name == "resnet_unet":
+                fitting["encoder_package"] = packages.get(OPTIONAL_ENCODER_PACKAGE)
+            _require(settings.setdefault(name, fitting) == fitting, f"Incompatible training settings: {name}")
             _require(fold.summary(index) == log["fold_summary"], f"Fold provenance mismatch: {directory}")
             expected = pd.MultiIndex.from_frame(index.iloc[list(fold.test)][KEYS])
             frame = _predictions(directory, log, fold, expected, truth, site_sizes)
@@ -200,4 +258,9 @@ def load_oof(roots: list[Path], index: pd.DataFrame, *, dataset: str, model=None
     for _, name, seed in plans:
         missing = [p for p in PROTOCOLS if (p, name, seed) not in plans]
         _require(not missing, f"Incomplete protocol set for {name} seed {seed}: missing {missing}")
-    return pd.concat(frames, ignore_index=True), pd.DataFrame(samples, columns=SAMPLE_COLUMNS)
+    if evidence["legacy_counts_only"]:
+        warnings.warn("Legacy synthetic folds verified by membership and mask counts only; "
+                      "training image identity is unverified.", UserWarning, stacklevel=2)
+    result = pd.concat(frames, ignore_index=True)
+    result.attrs["cohort_verification"] = {"current_dataset_sha256": data_hash, **evidence}
+    return result, pd.DataFrame(samples, columns=SAMPLE_COLUMNS)

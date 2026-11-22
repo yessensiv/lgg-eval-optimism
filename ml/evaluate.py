@@ -14,6 +14,25 @@ from ml.run_protocols import prepare_index
 from ml.training_config import MODELS, PRESETS, load_study_config
 
 
+def _check_preset_coverage(raw, config, presets, model):
+    """A whole omitted seed or architecture leaves no folds for load_oof to check."""
+    expected = set()
+    for preset in presets:
+        models = (config["primary_model"],) if preset == "paper_stage2" else MODELS
+        seeds = config["seeds"][1:] if preset == "paper_stage2" else config["seeds"][:1]
+        expected.update(
+            (preset, name, seed)
+            for name in models if model is None or model == name
+            for seed in seeds
+        )
+    actual = set(raw[["preset", "model", "seed"]].drop_duplicates().itertuples(index=False, name=None))
+    if not expected or actual != expected:
+        raise ValueError(
+            "Incomplete or unexpected preset/model/seed coverage. "
+            f"Missing {sorted(expected - actual)}. Unexpected {sorted(actual - expected)}."
+        )
+
+
 def report(*, config_path, data, presets=None, model=None, output=None):
     config = load_study_config(config_path)
     results = ROOT / config["paths"]["results"]
@@ -31,7 +50,7 @@ def report(*, config_path, data, presets=None, model=None, output=None):
         raise ValueError("Synthetic reporting requires smoke runs")
     if data == "real" and ("smoke" in presets or ("quick" in presets and len(presets) != 1)):
         raise ValueError("Use quick alone or paper stages together for real reports")
-    if output is None and data == "real" and (model is not None or presets == ["quick"]):
+    if output is None and data == "real" and (model is not None or "paper_stage1" not in presets):
         output = results / "real" / "reports" / ("+".join(presets)) / (model or "all")
     output = Path(output) if output else (results / "synthetic" if data == "synthetic" else results)
     if data == "synthetic" and output.resolve() == results.resolve():
@@ -43,6 +62,7 @@ def report(*, config_path, data, presets=None, model=None, output=None):
             raise FileNotFoundError(f"Missing completed training runs at {directory}")
     index = prepare_index(config, data)
     raw, samples = load_oof(roots, index, dataset=data, model=model)
+    _check_preset_coverage(raw, config, presets, model)
     tables = summarize(raw)
     seed = config["seeds"][0]
     comparisons = paired_comparisons(
@@ -69,6 +89,7 @@ def report(*, config_path, data, presets=None, model=None, output=None):
                 staging / "report.json", seed=seed, config=config, dataset=data,
                 presets=presets, selected_model=model, models=sorted(raw["model"].unique()),
                 input_directories=roots, prediction_rows=len(raw),
+                cohort_verification=raw.attrs.get("cohort_verification"),
                 patients=int(raw["patient"].nunique()), files=sorted(files),
                 figures=[Path(path).name for path in figures],
                 usage="Out-of-fold evaluation study. Demo checkpoints are fitted separately.",

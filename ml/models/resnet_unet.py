@@ -1,8 +1,4 @@
-"""Torchvision ResNet-34 encoder and a U-Net decoder with fixed checkpoint keys.
-
-Using one decoder implementation makes saved weights portable between training
-and serving environments regardless of optional segmentation packages.
-"""
+"""SMP or torchvision ResNet-34 encoder with a shared decoder and checkpoint layout."""
 
 import logging
 import warnings
@@ -57,10 +53,23 @@ def _initialise_encoder(encoder, requested):
     return weights.name
 
 
+def _make_encoder():
+    try:
+        from segmentation_models_pytorch import encoders
+    except ModuleNotFoundError as error:
+        if error.name != "segmentation_models_pytorch":
+            raise
+        return resnet34(weights=None, norm_layer=_BatchNorm2d), "torchvision"
+    # Construct SMP's registered encoder directly: its convenience factory
+    # does not forward norm_layer to native ResNet encoders.
+    entry = encoders.encoders["resnet34"]
+    return entry["encoder"](**entry["params"], norm_layer=_BatchNorm2d), "segmentation_models_pytorch"
+
+
 class ResNetUNet(nn.Module):
     def __init__(self, base_channels=24, *, encoder_weights=None):
         super().__init__()
-        encoder = resnet34(weights=None, norm_layer=_BatchNorm2d)
+        encoder, self.encoder_provider = _make_encoder()
         self.encoder_weights_used = _initialise_encoder(encoder, encoder_weights)
         self.stem = nn.Sequential(encoder.conv1, encoder.bn1, encoder.relu)
         self.pool = encoder.maxpool

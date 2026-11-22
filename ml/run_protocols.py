@@ -14,6 +14,12 @@ from pathlib import Path
 import pandas as pd
 
 from ml.data_index import build_index, read_csv_headers, site_table
+from ml.fold_provenance import (
+    ENV_PACKAGES,
+    OPTIONAL_ENCODER_PACKAGE,
+    historical_sources,
+    same_training_sources,
+)
 from ml.provenance import ROOT, exclusive_run, write_run_log
 from ml.smoke_test import generate_synthetic
 from ml.splits import PROTOCOLS, Fold, make_folds
@@ -134,14 +140,19 @@ def _expected_artifacts(directory):
     return (*REQUIRED, *names)
 
 
-def finished(path, signature):
+def finished(path, signature, *, environment=None, legacy_check=None):
     if not path.exists():
         return False
     marker = path / "complete.json"
     if not marker.is_file():
         raise ValueError(f"Incomplete run directory {path}. Select a fresh --output-dir.")
     record = json.loads(marker.read_text(encoding="utf-8"))
-    if record.get("signature") != signature:
+    matches = record.get("signature") == signature
+    if record.get("manifest_version") == 2 and environment is not None:
+        matches = matches and all(record.get(k) == v for k, v in environment.items())
+    if not matches and "manifest_version" not in record and legacy_check is not None:
+        matches = legacy_check(record["signature"], json.loads((path / "run.json").read_text()))
+    if not matches:
         raise ValueError(f"Run inputs or software have changed for {path}. Use a new --output-dir.")
     for name in _expected_artifacts(path):
         item = path / name
@@ -150,9 +161,26 @@ def finished(path, signature):
     return True
 
 
-def _run_job(trainer, index, job, config, device, data, output, signature):
+def _can_resume_legacy(job, config, environment, stored_signature, log):
+    for code_hash, snapshot in historical_sources(log.get("git_hash"), log.get("git_dirty")):
+        original = {**environment, "code_sha256": code_hash,
+                    "versions": {k: environment["versions"][k] for k in ENV_PACKAGES}}
+        if _signature(job, config, original) == stored_signature:
+            return same_training_sources(snapshot, job.model)
+    return False
+
+
+def _is_finished(output, signature, job, config, environment):
+    return finished(
+        output, signature, environment=environment,
+        legacy_check=(lambda stored, log: _can_resume_legacy(job, config, environment, stored, log))
+        if environment is not None else None,
+    )
+
+
+def _run_job(trainer, index, job, config, device, data, output, signature, *, environment=None):
     with exclusive_run(output.with_name(output.name + ".lock")):
-        if finished(output, signature):
+        if _is_finished(output, signature, job, config, environment):
             return None
         staging = Path(tempfile.mkdtemp(prefix=f".{output.name}-", dir=output.parent))
         try:
@@ -174,6 +202,10 @@ def _run_job(trainer, index, job, config, device, data, output, signature):
                     name: _digest_file(staging / name) for name in _expected_artifacts(staging)
                 },
             }
+            if environment is not None:
+                if _signature(job, config, environment) != signature:
+                    raise ValueError("Run signature disagrees with publication inputs")
+                manifest.update(manifest_version=2, **environment)
             (staging / "complete.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
             staging.rename(output)
             return elapsed
@@ -239,20 +271,24 @@ def command(single=False):
         raise SystemExit("CUDA requested but unavailable.")
     environment = {
         "dataset_sha256": study_fingerprint(index), "code_sha256": code_fingerprint(),
-        "device": device, "versions": {name: metadata.version(name) for name in
-            ("torch", "torchvision", "numpy", "Pillow", "pandas", "albumentations")},
+        "device": device, "versions": {name: metadata.version(name) for name in ENV_PACKAGES},
     }
+    try:
+        encoder_package = metadata.version(OPTIONAL_ENCODER_PACKAGE)
+    except metadata.PackageNotFoundError:
+        encoder_package = None
+    environment["versions"][OPTIONAL_ENCODER_PACKAGE] = encoder_package
     remaining = []
     for job in jobs:
         signature = _signature(job, config, environment)
-        if not finished(root / job.relative_path, signature):
+        if not _is_finished(root / job.relative_path, signature, job, config, environment):
             remaining.append((job, signature))
     print(f"Verified {len(jobs) - len(remaining)} completed runs. {len(remaining)} remain.")
     measured = False
     for number, (job, signature) in enumerate(remaining, start=1):
         print(f"[{number}/{len(remaining)}] {job.relative_path.as_posix()}", flush=True)
         elapsed = _run_job(train_one, index, job, config, device, data,
-                           root / job.relative_path, signature)
+                           root / job.relative_path, signature, environment=environment)
         if elapsed is not None and not measured:
             measured = True
             print(f"Measured first {data} run: {elapsed:.2f} s. At that run's speed, the "

@@ -4,9 +4,11 @@ Research/educational prototype. Not a medical device. Not for diagnosis.
 
 This evaluation study asks how much the estimated Dice score changes when the test set holds out slices, patients, or whole institutions. A fourth split holds out randomly assigned groups of patients matched in size to the institutions. It provides a control for differences in training-set size.
 
-## Results
+## Real-data results
 
 run the pipeline to generate
+
+The synthetic cohort exercises the analysis and contains deliberately planted site and cluster effects. To inspect the estimated protocol differences after a real study run, open `results/tables/protocol_contrasts.csv`. Its differences are left protocol minus right protocol in Dice units. A positive A–B estimate means the slice split scored higher than the patient split on the same patients. The B_matched–C contrast compares randomly composed holdouts with whole-site holdouts at matched patient counts.
 
 ## Development
 
@@ -34,6 +36,18 @@ Use `.\scripts\setup_windows.ps1 -Offline` if the wheels are already present. On
 | `make report` | `python -m ml.evaluate --data real` |
 | `make smoke` | `python -m ml.smoke_pipeline` |
 
+## Supply and inspect the real cohort
+
+The data owner can obtain the release with the Kaggle CLI after accepting its terms.
+
+```shell
+kaggle datasets download -d mateuszbuda/lgg-mri-segmentation -p data/raw
+python -m zipfile -e data/raw/lgg-mri-segmentation.zip data/raw
+python -m ml.data_index --root data/raw/kaggle_3m --output-dir results/real/index
+```
+
+The index prints the tissue source site, patients and slices per site, and the literal headers read from `data.csv`. Review those outputs before approving the first real training run. Set `genomics.patient_column` and `genomics.cluster_columns` to the verified headers for the real confounding audit. An unexpected patient or slice count generates a warning by default. Add `--strict` to make the count check fail. The release's real genomic header mapping is pending local inspection. [Data format, mapping and access terms](docs/DATA.md)
+
 ## Inspect a split before training
 
 ```shell
@@ -56,6 +70,8 @@ Synthetic CPU forward and backward passes, one-fold training, resume and demo ch
 
 Every preset covers all four protocols by default. The table uses the shipped configuration. The two paper presets read their epoch cap from `training.epochs`. Smoke and quick set their own caps. The first configured seed drives smoke, quick and paper stage 1. The other two seeds drive paper stage 2. Use `--config PATH` to choose another configuration and `--device cpu` or `--device cuda` to select a device for real-data runs.
 
+`make smoke` selects the primary U-Net from the smoke preset and runs all four protocols, the report, and both permutation audits. This fixture has five sites, so one seed requires 20 fits. The standalone command `python -m ml.run_protocols --preset smoke` schedules all three models and performs training only. The integrated check fails if either planted association goes undetected.
+
 Checkpoint selection and early stopping use validation Dice on tumor-positive slices. The default patience is 8 consecutive epochs without improvement. With this patience, smoke and quick reach their 2- and 4-epoch caps. The paper runs can stop earlier than 40 epochs.
 
 On Windows the training commands use `training.num_workers = 0` for train, validation and test loaders, including demo training. The run configuration records the effective value and preserves a nonzero Windows request in `training.num_workers_requested`. On other platforms smoke uses zero workers and the remaining presets use the configured count, which defaults to zero.
@@ -69,7 +85,40 @@ python -m ml.train --preset smoke --protocol B --model unet --seed 42 --fold 0
 
 The runner measures the first unfinished fit before starting the rest of a batch. It bases its time projection on that measurement. A completed run contains `best.pth`, `config.json`, `run.json`, `predictions.csv`, a sample manifest and prediction masks for review. It verifies checksums and the identities of the input files, code and configuration before reusing an existing run. The default output is `results/<dataset>/runs/<preset>`. New experiments with changed settings can specify a separate `--output-dir`.
 
-The ResNet model uses the torchvision ResNet-34 encoder and the project's U-Net decoder. Set `training.encoder_weights` to `DEFAULT` to request pretrained weights. The default is random initialization. Download failures generate a warning in the run log.
+The ResNet model uses the ResNet-34 encoder from `segmentation_models_pytorch` when available, with a torchvision fallback and a shared U-Net decoder. Both providers read the same checkpoint layout. Set `training.encoder_weights` to `DEFAULT` to request pretrained weights. The default is random initialization. Download failures generate a warning in the run log.
+
+## Measured runtimes
+
+On this workstation the synthetic CPU pilot (B, fold 0, U-Net, seed 42) took **5.07 seconds** for one fit and its scoring. The final fresh end-to-end primary-model CPU smoke run took **110.25 seconds** with 20 fits, reporting and 199 permutations per audit. Each run writes its own measurement. The end-to-end time includes child process startup. [Pilot log](results/local-checks/phase2-single-fold-cpu.log) · [Full smoke timing](results/local-checks/final-cold-smoke/out/synthetic/smoke_run.json)
+
+The real cohort has no measured runtime yet. After approval, use `python -m ml.train --preset quick --protocol B --model unet --seed 42 --fold 0` for one real pilot. Use `python -m ml.run_protocols --preset quick --plan-only` to obtain the actual job count. Multiply the measured duration by that count for a first projection. Fold sizes, architecture, image size and early stopping affect elapsed time. Each batch runner also prints its own projection after measuring its first unfinished fit.
+
+## Reproduce the tables and figures
+
+Run both paper presets to obtain the primary model's additional seeds and all three models' first seed. Then use the commands below from the repository root. Supply the verified real genomic mapping in the config first.
+
+```shell
+python -m ml.evaluate --data real --preset paper_stage1 paper_stage2
+python -m ml.shortcut_audit --data real
+python -m ml.confounding_audit --data real --config configs/config.yaml
+```
+
+The paper report writes to `results/`. A quick-only report uses `python -m ml.evaluate --data real --preset quick` and writes to `results/real/reports/quick/all/`. To regenerate the synthetic report, use `python -m ml.evaluate --data synthetic --model unet`; its outputs are in `results/synthetic/`. All paths below are relative to the corresponding report directory.
+
+| Output | Contents and producing command |
+| --- | --- |
+| `metrics_comparison.csv`, `tables/metrics_comparison.csv` | The report command writes identical study summaries, including patient Dice, all-slice Dice, tumor-positive slice Dice, empty-slice false-positive rate, worst-patient Dice, IoU, precision and recall. |
+| `tables/patient_seed.csv`, `tables/patients.csv` | The report pools native test-fold counts by patient and seed, then averages the patient metrics across seeds. |
+| `tables/protocol_contrasts.csv` | The report gives paired differences, patient-bootstrap confidence intervals, effect sizes, test names, patient counts and Holm-adjusted p-values. |
+| `tables/site_c.csv`, `tables/site_c_intervals.csv`, `tables/tumor_size_tertiles.csv` | The report produces descriptive site results, intervals for eligible sites, and native positive-slice size strata. |
+| `plots/ladder.png`, `plots/institution_c.png`, `plots/patient_distributions.png` | The report plots protocol means, site holdouts and patient-level distributions. |
+| `plots/prediction_grid_{A,B,B_matched,C}.png` | The report reads saved held-out predictions and draws one grid per protocol alongside the source images and reference masks. |
+| `tables/shortcut_audit.csv`, `tables/shortcut_sites.csv`, `tables/shortcut_folds.csv` | The shortcut command writes the seven image/normalization conditions, site eligibility and held-out patient predictions. |
+| `tables/confounding_audit.csv`, `tables/confounding_contingencies.csv`, `tables/confounding_missingness.csv` | The confounding command writes cluster associations, observed counts and missing annotation counts. |
+
+The split command writes `results/<dataset>/splits/<seed>/{index,sites,folds,assignments}.csv`. Each training fold saves native-resolution `tp, fp, fn, tn` in `predictions.csv`. The reporter checks the complete model and seed coverage of the requested presets, verifies the fold assignments and checks the source cohort against the training records. `report.json` records the verification method and number of folds checked. The method definitions and the treatment of small sites are in [Evaluation design](docs/PROTOCOL.md).
+
+To measure a supplied image and binary mask without training a model, run `python -m ml.measure_slice --image path/to/slice.tif --mask path/to/slice_mask.tif --output-dir results/local-checks/measurements`. It writes a JSON measurement record and a contour PNG on the original image grid.
 
 ## API
 
@@ -87,4 +136,30 @@ For a local demonstration using the explicitly labeled synthetic demo weights, s
 
 Demo training uses a patient-level validation holdout from the full cohort. A successful real-data fit writes `results/checkpoints/final_<model>.pth` and its JSON sidecar. Synthetic demo fits use their own `results/synthetic/checkpoints` directory. The demo has no outer test set or cross-validation score.
 
-See PROGRESS.md for the latest validation record, including which runs used synthetic data.
+## Dashboard
+
+Start the backend above. In another PowerShell session, activate the same repository environment and run the following commands. The installer keeps the Node packages in `.venv/frontend-node`. It needs access to the npm registry on the first run. Use Node.js 20.9 or newer.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m scripts.setup_frontend
+$env:NEXT_PUBLIC_API_URL = 'http://127.0.0.1:8000'
+npm --prefix frontend run build
+npm --prefix frontend run dev
+```
+
+Open `http://127.0.0.1:3000`. Select one slice, choose a demo checkpoint and run segmentation, or compare all models. For a TIFF the server decodes the native preview with the prediction. The metrics panel reads the paper report separately. The frontend logic tests can run offline with `node --test frontend/tests/api.test.mjs frontend/tests/predictions.test.mjs`. The production build and browser rendering on this machine await a successful npm installation.
+
+## Interpretation and limitations
+
+The Kaggle release is described as approximately 110 patients from one TCGA-LGG dataset. Its actual local counts and distribution across sites must come from the index. Adjacent 2D slices from a patient can be nearly identical. Empty reference/prediction pairs score a Dice of one and can raise the all-slice mean. Use patient-pooled Dice and tumor-positive slice Dice alongside that mean. Several folds share training patients, which limits the interpretation of patient-bootstrap intervals and signed-rank p-values. A held-out tissue source site can differ in case mix as well as acquisition. Compare the B_matched control and both audits before interpreting a site effect.
+
+The annotated target is FLAIR abnormality. Native TIFF pixel spacing is unavailable. The brain denominator is a simple nonzero-pixel proxy and the area is reported in pixels. Optional calibrated area requires independently supplied in-plane spacing in the configuration. These 2D data supply no validated volume estimate. The study has no clinical validation. The generated cohort verifies the pipeline only. [Data details and sources](docs/DATA.md) · [Metric and inference definitions](docs/PROTOCOL.md)
+
+## Citations and data use
+
+- Buda M, Saha A, Mazurowski MA. *Association of genomic subtypes of lower-grade gliomas with shape features automatically extracted by a deep learning algorithm*. Computers in Biology and Medicine, 2019. [Published article](https://doi.org/10.1016/j.compbiomed.2019.05.002)
+- Mazurowski MA et al. *Radiogenomics of lower-grade glioma*. Journal of Neuro-Oncology, 2017. [Published article](https://doi.org/10.1007/s11060-017-2420-1)
+- Pedano N et al. *The Cancer Genome Atlas Low Grade Glioma Collection (TCGA-LGG)*. The Cancer Imaging Archive, 2016. Cite the collection and acknowledge the TCGA Research Network when publishing work with its data. [Collection DOI](https://doi.org/10.7937/K9/TCIA.2016.L4LTD3TK) · [TCIA usage policy](https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/) · [TCGA acknowledgement and release terms](docs/DATA.md#data-sources-access-and-attribution)
+
+The phase-by-phase checks, measured runs and outstanding verifications are recorded in [PROGRESS.md](PROGRESS.md).

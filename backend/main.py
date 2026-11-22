@@ -157,7 +157,7 @@ def create_app(*, checkpoint_dir=None, metrics_path=None, config_path=None):
             records = _read_metrics(metrics_path)
         except FileNotFoundError:
             return {**common, "generated": False, "metrics": [],
-                    "message": "Study metrics not generated yet. Run the real-data report."}
+                    "message": "Study metrics not generated yet. On the real cohort, run the pipeline to generate."}
         except (OSError, ValueError, csv.Error) as exc:
             LOGGER.warning("Could not serve study metrics: %s", exc)
             raise HTTPException(503, f"Study metrics are unavailable. {NOTE}") from exc

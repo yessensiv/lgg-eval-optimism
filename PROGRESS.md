@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase 7 passed its available checks. The frontend production build remains unverified under the documented offline-build exception. Resume at Phase 8. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88).
+Phases 0–8 are implemented. The synthetic science pipeline and in-process API passed. Next action when the real cohort arrives is indexing and inspection. The frontend production build remains unverified because registry DNS failed. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and fresh imports confirm torch 2.14.1+cu130, torchvision 0.29.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88).
 
 | Phase | Status |
 | --- | --- |
@@ -14,7 +14,7 @@ Phase 7 passed its available checks. The frontend production build remains unver
 | 5 · Clinical pixel analytics | Verified native geometry, brain proxy, conditional calibration and contours |
 | 6 · FastAPI | Verified using TestClient, a randomly initialized fixture and three independently trained synthetic demo checkpoints |
 | 7 · Dashboard | Implemented. Eight Node tests passed. Registry DNS prevented installing Next.js and verifying the production build and browser rendering. |
-| 8 · Documentation | Pending |
+| 8 · Documentation | Verified Make equivalents, required notices, local links, measured timings, source attribution and commands for the study outputs. |
 
 ## Executed checks
 
@@ -63,3 +63,15 @@ The primary-model smoke cohort produced 892 held-out predictions across four pro
 The full Python suite passed 180 tests in 49.28 seconds. Ruff and all eight Node tests passed. The Node tests cover multipart uploads, pending metrics, invalid payloads, independent comparison results, checkpoint errors and stale responses after file replacement. Run `node --test frontend/tests/api.test.mjs frontend/tests/predictions.test.mjs` from the repository root. The dashboard shows native PNG images supplied by the API. The page labels demo provenance and provides a persistent research-use disclaimer.
 
 The repo-local installer used Node v24.19.0 and npm 11.17.0. Dependency installation failed with ENOTFOUND for registry.npmjs.org. The requested npm production build was invoked and exited because the Next.js executable was unavailable. See results/local-checks/phase7-npm-install.log and phase7-next-build.log. Browser rendering remains unverified. To repeat with registry access, activate .venv, run `python -m scripts.setup_frontend`, then `npm --prefix frontend run build`.
+
+## Phase 8 verification
+
+The README gives every Make target and its Windows-compatible module command, the four preset grids, measured timing, the Kaggle owner download/index workflow, separate demo fitting, API/dashboard setup, and the producing command for each table and figure. DATA.md records source publications, usage terms and the observed synthetic headers. PROTOCOL.md describes the leakage and small-site checks, seed averaging, paired inference, audit methods, and limits of interpretation.
+
+A final reproduction review found and fixed three issues. The reporter now fails if a requested model or seed is absent and separates a stage-2-only table from the canonical paper report. Newly published fold manifests bind the source cohort, training code, dependency versions and device to the run signature, including equivalent underscore/hyphen spellings in package metadata. The ResNet34 U-Net prefers the installed SMP encoder and its existing published synthetic checkpoint produced identical native probabilities and masks for the checked slice. The tests also exercised strict pretrained-state loading without a network download.
+
+The full suite passed 204 tests in 55.26 seconds. The single warning belongs to a deliberately older synthetic fixture that lacks image fingerprints. Eight Node tests passed and Ruff passed. A check of README, docs and UI sources found no numeric hardcoded empirical metric assignments. The documentation tests verified each Make recipe and the disclaimer. Actual TestClient requests returned HTTP 200 for health, metrics and all three synthetic demo predictions. The stored canonical primary-model CV partition verified all 20 historical signatures. A fresh partition independently verified all 20 new manifests, with 892 held-out rows and no unverifiable folds.
+
+The final cold smoke run used an empty output directory, trained all 20 folds, generated seven plots and passed both planted-signal assertions. It took 110.25 seconds. See `results/local-checks/final-cold-smoke/smoke.log` and `results/local-checks/final-cold-smoke/out/synthetic/{smoke_run,report}.json`. The standard `python -m ml.smoke_pipeline` also completed against the canonical output directory. Repeating the release check with the same settings reused all verified folds.
+
+The real MRI folder is absent at verification time. No real data, institutional counts, CSV header mapping, training time, protocol results or GPU fits have been verified. Once the data owner supplies the files, run the index only and obtain confirmation before the real pilot/quick batch. The local port test and browser/production build are the outstanding application checks. See the Phase 6 and Phase 7 records for the underlying runtime and npm errors.
