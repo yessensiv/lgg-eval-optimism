@@ -6,6 +6,8 @@ Resume at the Phase 2 runtime gate. The three model implementations, loaders, tr
 
 ## Latest local verification (2026-11-22)
 
+The latest setup retry is logged in `results/local-checks/20261122-184701-777-torch-install.log`. Both package hosts again failed DNS resolution. The execution policy rejected the request for network-enabled setup because sandbox permission escalation is disabled. A repository-only check found nine utility/test wheels and no additional source or wheel bundle for the training stack. The 23 focused tests passed again. The real data directory is still absent.
+
 - `nvidia-smi` reported an NVIDIA GeForce RTX 4060 Laptop GPU, 8188 MiB, driver 610.88, CUDA driver capability 13.3. The selected official Windows CPython 3.12 wheel index is `https://download.pytorch.org/whl/cu130`.
 - Reused and activated the repository's Python 3.12.14 `.venv`. Its existing `pyvenv.cfg` inherited third-party packages from another environment. Switched `include-system-site-packages` to `false` and bootstrapped pip 25.0.1 in the repository. Earlier test counts below used the inherited packages.
 - Both the PyTorch index and PyPI failed DNS in pip with Windows error 11001. The offline installer also checked the repo's `.venv/wheelhouse`; it contains no PyTorch wheel. The environment verifier reported missing dependencies. Torch version, Torch CUDA availability, Ruff, binary compatibility and the dependency lock remain unverified.
