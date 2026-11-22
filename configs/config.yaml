@@ -1,7 +1,7 @@
 {
   "paths": {
     "raw": "data/raw/kaggle_3m",
-    "synthetic": "data/synthetic",
+    "synthetic": "data/synthetic/kaggle_3m",
     "results": "results"
   },
   "image_size": 256,

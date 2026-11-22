@@ -27,3 +27,14 @@ On macOS or Linux activate with `source .venv/bin/activate`. The lock command ch
 | --- | --- |
 | `make test` | `python -m pytest` |
 | `make lint` | `python -m ruff check .` |
+| `make index` | `python -m ml.data_index --root data/raw/kaggle_3m --output-dir results/real/index` |
+| `make splits` | `python -m ml.plan_splits --data real --strict` |
+
+## Inspect a split before training
+
+```shell
+python -m ml.plan_splits --data synthetic --seed 42
+python -m ml.plan_splits --data real --strict --seed 42
+```
+
+Each command writes the cohort index, site counts, fold sizes, per-slice roles and run provenance to a separate dataset/seed directory. See [Data and identifiers](docs/DATA.md) for the download and CSV mapping, and [Evaluation design](docs/PROTOCOL.md) for the interpretation of the four splits.
