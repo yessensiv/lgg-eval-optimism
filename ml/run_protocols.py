@@ -19,6 +19,7 @@ from ml.smoke_test import generate_synthetic
 from ml.splits import PROTOCOLS, Fold, make_folds
 from ml.training_config import MODELS, PRESETS, load_study_config
 
+
 def prepare_index(config, data, *, strict=False):
     if data not in ("real", "synthetic"):
         raise ValueError(f"Unknown dataset {data!r}")
@@ -57,10 +58,23 @@ def study_fingerprint(index):
     ])
 
 
-def code_fingerprint():
+# The sources used to generate a CV run. Reporting, audits and serving have
+# independent lifecycles; adding a module there must not invalidate completed fits.
+TRAINING_SOURCES = (
+    "__init__.py", "data_index.py", "dataset.py", "losses.py", "metrics.py",
+    "provenance.py", "run_protocols.py", "smoke_test.py", "splits.py", "train.py",
+    "training_config.py",
+)
+
+
+def code_fingerprint(*, demo=False):
+    package = ROOT / "ml"
+    source_paths = [package / name for name in TRAINING_SOURCES]
+    source_paths.extend((package / "models").rglob("*.py"))
+    if demo:
+        source_paths.append(package / "train_final.py")
     return _digest_json([
-        (str(path.relative_to(ROOT).as_posix()), _digest_file(path))
-        for path in sorted((ROOT / "ml").rglob("*.py"))
+        (path.relative_to(ROOT).as_posix(), _digest_file(path)) for path in sorted(source_paths)
     ])
 
 

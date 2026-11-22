@@ -80,7 +80,7 @@ def fit_demo(index, *, model, seed, config, data, directory, fingerprint, device
     versions = {dist.metadata["Name"]: dist.version for dist in distributions() if dist.metadata["Name"]}
     identity = {
         "model": model, "seed": seed, "dataset": data, "cohort_sha256": fingerprint,
-        "config": config, "source_sha256": code_fingerprint(), "device_requested": device,
+        "config": config, "source_sha256": code_fingerprint(demo=True), "device_requested": device,
         "package_versions": versions, "python": platform.python_version(),
     }
     signature = hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
