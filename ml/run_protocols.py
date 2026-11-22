@@ -12,42 +12,12 @@ from importlib import metadata
 from pathlib import Path
 
 import pandas as pd
-import yaml
 
 from ml.data_index import build_index, read_csv_headers, site_table
 from ml.provenance import ROOT, exclusive_run, write_run_log
 from ml.smoke_test import generate_synthetic
 from ml.splits import PROTOCOLS, Fold, make_folds
-
-MODELS = ("unet", "resnet_unet", "attention_unet")
-PRESETS = ("smoke", "quick", "paper_stage1", "paper_stage2")
-
-
-def load_study_config(path, preset=None):
-    config = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    if config["normalization"] not in ("per_slice", "per_patient"):
-        raise ValueError("Unknown normalization mode")
-    if config["primary_model"] not in MODELS:
-        raise ValueError("Unknown primary_model")
-    seeds = config["seeds"]
-    if len(seeds) != 3 or len(set(seeds)) != len(seeds):
-        raise ValueError("Provide distinct seeds for paper stage 1 and both extra repeats")
-    if preset is not None and preset not in PRESETS:
-        raise ValueError(f"Unknown preset {preset!r}")
-    config["dataset_seed"] = seeds[0]
-    if preset in ("smoke", "quick"):
-        smoke = preset == "smoke"
-        config["image_size"] = 64 if smoke else 128
-        config["training"]["epochs"] = 2 if smoke else 4
-        if smoke:
-            config["training"].update(
-                base_channels=4, batch_size=8, num_workers=0, num_threads=2,
-                encoder_weights=None, amp=False,
-            )
-    elif preset in ("paper_stage1", "paper_stage2"):
-        config["image_size"] = 256
-    return config
-
+from ml.training_config import MODELS, PRESETS, load_study_config
 
 def prepare_index(config, data, *, strict=False):
     if data not in ("real", "synthetic"):

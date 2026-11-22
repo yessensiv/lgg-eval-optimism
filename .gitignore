@@ -8,6 +8,7 @@
 /results/runs/
 /results/real/
 /results/synthetic/
+/results/local-checks/
 *.pth
 *.pt
 

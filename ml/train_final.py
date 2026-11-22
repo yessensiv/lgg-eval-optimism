@@ -20,6 +20,7 @@ from ml.run_protocols import (
     study_fingerprint,
 )
 from ml.splits import Fold, _validation_split
+from ml.training_config import resolve_training_workers
 
 
 def demo_fold(index, seed, validation_fraction):
@@ -71,6 +72,7 @@ def fit_demo(index, *, model, seed, config, data, directory, fingerprint, device
         raise ValueError("Unknown model or dataset")
     if config["normalization"] != "per_slice":
         raise ValueError("Single-image demo inference requires normalization: per_slice")
+    config = resolve_training_workers(config)
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     checkpoint = directory / f"final_{model}.pth"

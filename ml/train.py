@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 
 from ml.provenance import write_run_log
+from ml.training_config import resolve_training_workers
 
 
 def seed_training(torch, seed):
@@ -184,7 +185,7 @@ def train_one(index, fold, *, model_name, seed, config, output, device=None, dem
     output.mkdir(exist_ok=True, parents=True)
     if any(output.iterdir()):
         raise FileExistsError(f"Training requires an empty staging directory: {output}")
-    config = json.loads(json.dumps(config, default=str))
+    config = resolve_training_workers(json.loads(json.dumps(config, default=str)))
     (output / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
     training = config["training"]
     metadata = {

@@ -176,7 +176,10 @@ def _seed_worker(_worker_id):
 def make_loader(
     index_subset, *, image_size, normalization, batch_size, training, seed, num_workers=0
 ):
-    """Rebuilding with the same seed reproduces the sequence of epochs for a fixed worker count."""
+    """Build with an explicit worker count. Training commands resolve the OS policy beforehand.
+
+    Rebuilding with the same seed reproduces epochs for a fixed worker count.
+    """
     import torch
 
     dataset = SliceDataset(

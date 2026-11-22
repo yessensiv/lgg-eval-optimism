@@ -2,6 +2,8 @@
 # import and binary-compatibility checks pass.
 -r backend/requirements.txt
 albumentations
+segmentation-models-pytorch
+tifffile
 pandas
 scipy
 scikit-learn

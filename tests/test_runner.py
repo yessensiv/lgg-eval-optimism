@@ -22,15 +22,17 @@ def cohort():
     )
 
 
-@pytest.mark.parametrize("preset,expected_size,seeds", [
-    ("smoke", 64, [42]), ("quick", 128, [42]),
-    ("paper_stage1", 256, [42]), ("paper_stage2", 256, [43, 44]),
+@pytest.mark.parametrize("preset,expected_size,epochs,seeds", [
+    ("smoke", 64, 2, [42]), ("quick", 128, 4, [42]),
+    ("paper_stage1", 256, 40, [42]), ("paper_stage2", 256, 40, [43, 44]),
 ])
-def test_presets_keep_cohort_fixed_and_schedule_intended_repeats(preset, expected_size, seeds):
+def test_presets_keep_cohort_fixed_and_schedule_intended_repeats(preset, expected_size, epochs, seeds):
     config = load_study_config(ROOT / "configs/config.yaml", preset)
     args = Namespace(protocol=None, fold=None, preset=preset, model=None, seed=None)
     jobs = plan_jobs(cohort(), config, args)
     assert config["image_size"] == expected_size and config["dataset_seed"] == 42
+    assert config["training"]["epochs"] == epochs
+    assert config["training"]["patience"] == 8
     assert {job.seed for job in jobs} == set(seeds)
     models = {config["primary_model"]} if preset == "paper_stage2" else set(MODELS)
     assert {job.model for job in jobs} == models

@@ -12,16 +12,14 @@ run the pipeline to generate
 
 The phase-by-phase implementation and verification status is in [PROGRESS.md](PROGRESS.md). Run the following commands from the repository root with the project environment activated.
 
-For a fresh installation in PowerShell, use a Python interpreter with wheels available for PyTorch and torchvision on your platform.
+On the verified Windows workstation, `nvidia-smi` reported an RTX 4060 Laptop GPU with driver 610.88 and CUDA driver capability 13.3. From the repository root, run the setup script to use the official PyTorch CUDA 13.0 wheel index, install the study packages into `.venv` and verify the environment. Setup logs are written to `results/local-checks/`. The script also supports an offline run with a complete set of matching wheels under `.venv/wheelhouse/`.
 
 ```powershell
-python -m venv .venv
+.\scripts\setup_windows.ps1
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m ml.lock_environment
 ```
 
-On macOS or Linux activate with `source .venv/bin/activate`. The lock command checks imports, the PyTorch–NumPy interface, a compiled torchvision operator and pip dependency consistency before writing the output of `pip freeze`. The initial workstation could run the scaffold tests offline. Its full environment and lock are pending.
+Use `.\scripts\setup_windows.ps1 -Offline` if the wheels are already present. On macOS or Linux create an isolated environment with `python -m venv .venv`, activate it with `source .venv/bin/activate`, install PyTorch and torchvision for your platform and run `python -m pip install -r requirements.txt` followed by `python -m ml.lock_environment`. The lock command checks imports, the PyTorch–NumPy interface, a compiled torchvision operator and pip dependency consistency before freezing the environment. A machine-local wheel URL in `pip freeze` becomes the corresponding installed version pin so that another machine can use the lock. The full environment and lock on the initial workstation are pending.
 
 | Make target | Windows PowerShell or other shell |
 | --- | --- |
@@ -47,12 +45,18 @@ Each command writes the cohort index, site counts, fold sizes, per-slice roles a
 
 Phase 2 has a working job planner. PyTorch model execution still requires verification. The table lists experiment settings. Training times will be available after the first successful fit.
 
-| Preset | Data | Training grid | Jobs before filters |
-| --- | --- | --- | --- |
-| `smoke` | Seeded synthetic cohort | 64 × 64 | Four protocols, all three models, first seed, CPU, two epochs |
-| `quick` | Kaggle cohort | 128 × 128 | Four protocols, all three models, first seed, four epochs |
-| `paper_stage1` | Kaggle cohort | 256 × 256 | Four protocols, all three models, first seed |
-| `paper_stage2` | Kaggle cohort | 256 × 256 | Four protocols, two additional seeds for the configured primary model |
+| Preset | Data | Input pixels | Maximum epochs per fold | Seeds | Models | Default device |
+| --- | --- | --- | --- | --- | --- | --- |
+| `smoke` | Synthetic | 64 × 64 | 2 | 42 | All three | CPU only |
+| `quick` | Kaggle | 128 × 128 | 4 | 42 | All three | CUDA if available, otherwise CPU |
+| `paper_stage1` | Kaggle | 256 × 256 | 40 | 42 | All three | CUDA if available, otherwise CPU |
+| `paper_stage2` | Kaggle | 256 × 256 | 40 | 43 and 44 | `primary_model` (default `unet`) | CUDA if available, otherwise CPU |
+
+Every preset covers all four protocols by default. The table uses the shipped configuration. The two paper presets read their epoch cap from `training.epochs`. Smoke and quick set their own caps. The first configured seed drives smoke, quick and paper stage 1. The other two seeds drive paper stage 2. Use `--config PATH` to choose another configuration and `--device cpu` or `--device cuda` to select a device for real-data runs.
+
+Checkpoint selection and early stopping use validation Dice on tumor-positive slices. The default patience is 8 consecutive epochs without improvement. With this patience, smoke and quick reach their 2- and 4-epoch caps. The paper runs can stop earlier than 40 epochs.
+
+On Windows the training commands use `training.num_workers = 0` for train, validation and test loaders, including demo training. The run configuration records the effective value and preserves a nonzero Windows request in `training.num_workers_requested`. On other platforms smoke uses zero workers and the remaining presets use the configured count, which defaults to zero.
 
 Print the job list, or target a single fold for verification.
 
