@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase 5 passed. Resume at Phase 6. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88). The machine's earlier network restriction was resolved for installation by the user.
+Phase 6 passed its TestClient gate. Resume at Phase 7. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88). The machine's earlier network restriction was resolved for installation by the user.
 
 | Phase | Status |
 | --- | --- |
@@ -12,7 +12,7 @@ Phase 5 passed. Resume at Phase 6. The repository uses its isolated Python 3.12.
 | 3 · Evaluation and statistics | Verified on 20 complete synthetic OOF runs |
 | 4 · Audits | Verified both planted effects in end-to-end synthetic smoke |
 | 5 · Clinical pixel analytics | Verified native geometry, brain proxy, conditional calibration and contours |
-| 6 · FastAPI | Pending |
+| 6 · FastAPI | Verified using TestClient, a randomly initialized fixture and three independently trained synthetic demo checkpoints |
 | 7 · Dashboard | Pending |
 | 8 · Documentation | Pending |
 
@@ -53,3 +53,7 @@ The primary-model smoke cohort produced 892 held-out predictions across four pro
 ## Phase 5 verification
 
 17 targeted tests and Ruff passed. The standalone measurement CLI processed a native synthetic TIFF and its provided reference mask, producing results/synthetic/clinical-example/{analytics.json,contour.png,run.json}. It counted 130 mask pixels and 30,881 brain-proxy pixels. With null spacing the output contains no physical area.
+
+## Phase 6 verification
+
+180 tests passed in 54.85 seconds, including all 12 backend tests. Ruff passed. Verified checksum-verified demo artifacts, native-grid preprocessing/thresholding, PNG/JPEG/TIFF handling and errors. The in-process HTTP client exercised the server using all three trained synthetic demo artifacts; health, metrics and each predict call returned HTTP 200. The real metrics endpoint correctly reported generated=false. Request outcomes and sample returned PNGs are in results/synthetic/api-example. Windows asyncio loopback socket initialization blocked in this execution environment even for an empty control app. The tests use genuine FastAPI TestClient with a socket-free wakeup mechanism on Windows; a live TCP service has not been verified here.

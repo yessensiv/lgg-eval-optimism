@@ -19,7 +19,7 @@ On the verified Windows workstation, `nvidia-smi` reported an RTX 4060 Laptop GP
 .\.venv\Scripts\Activate.ps1
 ```
 
-Use `.\scripts\setup_windows.ps1 -Offline` if the wheels are already present. On macOS or Linux create an isolated environment with `python -m venv .venv`, activate it with `source .venv/bin/activate`, install PyTorch and torchvision for your platform and run `python -m pip install -r requirements.txt` followed by `python -m ml.lock_environment`. The lock command checks imports, the PyTorch–NumPy interface, a compiled torchvision operator and pip dependency consistency before freezing the environment. A machine-local wheel URL in `pip freeze` becomes the corresponding installed version pin so that another machine can use the lock. The full environment and lock on the initial workstation are pending.
+Use `.\scripts\setup_windows.ps1 -Offline` if the wheels are already present. On macOS or Linux create an isolated environment with `python -m venv .venv`, activate it with `source .venv/bin/activate`, install PyTorch and torchvision for your platform and run `python -m pip install -r requirements.txt` followed by `python -m ml.lock_environment`. The lock command checks imports, the PyTorch–NumPy interface, a compiled torchvision operator and pip dependency consistency before freezing the environment. A machine-local wheel URL in `pip freeze` becomes the corresponding installed version pin so that another machine can use the lock. The checked-in lock was verified in the isolated Windows environment.
 
 | Make target | Windows PowerShell or other shell |
 | --- | --- |
@@ -45,7 +45,7 @@ Each command writes the cohort index, site counts, fold sizes, per-slice roles a
 
 ## Training
 
-Phase 2 has a working job planner. PyTorch model execution still requires verification. The table lists experiment settings. Training times will be available after the first successful fit.
+Synthetic CPU forward and backward passes, one-fold training, resume and demo checkpoint publication were verified. The following table gives the preset defaults.
 
 | Preset | Data | Input pixels | Maximum epochs per fold | Seeds | Models | Default device |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -71,6 +71,20 @@ The runner measures the first unfinished fit before starting the rest of a batch
 
 The ResNet model uses the torchvision ResNet-34 encoder and the project's U-Net decoder. Set `training.encoder_weights` to `DEFAULT` to request pretrained weights. The default is random initialization. Download failures generate a warning in the run log.
 
+## API
+
+Start the server from the repository root with `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000`. Inspect the interactive API at `http://127.0.0.1:8000/docs`.
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /health` | Names and training-data provenance of available demo models |
+| `GET /metrics` | Generated real-study cross-validation rows, or a message that the report is pending |
+| `POST /predict?model=unet` | Native-resolution original, binary mask and contour PNGs encoded in base64, plus pixel measurements |
+
+Upload one PNG, JPEG or TIFF in the multipart field `file`. The model selector also accepts `resnet_unet` and `attention_unet`. The API uses the normalization and threshold from the verified demo sidecar. A missing demo checkpoint yields HTTP 503. Grayscale or other converted inputs include a channel warning.
+
+For a local demonstration using the explicitly labeled synthetic demo weights, set `$env:LGG_DEMO_CHECKPOINT_DIR = 'results/synthetic/checkpoints'` in the PowerShell that launches Uvicorn. Train those small checkpoints with `python -m ml.train_final --data synthetic --model all --device cpu` if needed. The default server reads `results/checkpoints` for real-data demo weights. The metrics endpoint always reads the real evaluation report.
+
 Demo training uses a patient-level validation holdout from the full cohort. A successful real-data fit writes `results/checkpoints/final_<model>.pth` and its JSON sidecar. Synthetic demo fits use their own `results/synthetic/checkpoints` directory. The demo has no outer test set or cross-validation score.
 
-The current checkpoint ends at the Phase 2 runtime verification gate. The report, audits, clinical pixel analytics, backend and dashboard are pending.
+See PROGRESS.md for the latest validation record, including which runs used synthetic data.
