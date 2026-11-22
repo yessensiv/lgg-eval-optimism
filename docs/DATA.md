@@ -16,7 +16,15 @@ The participant identifier uses the first three underscore-delimited components 
 
 | Input | Patient identifier | Cluster columns | Basis |
 | --- | --- | --- | --- |
-| Real Kaggle release | Pending inspection | Pending inspection | The index command prints the headers from the local CSV. Record the confirmed identifiers under `genomics` in the config. |
-| Generated fixture | `Patient` | `RNASeqCluster`, `MethylationCluster` | The synthetic generator defines this schema. The former has a planted site association. The latter has the same category distribution within each equal-sized site. |
+| Real Kaggle release | Pending inspection | Pending inspection | The local Kaggle archive has not been verified. The index command prints the observed CSV headers. |
+| Generated fixture | `Patient` | `RNASeqCluster`, `MethylationCluster` | These exact headers were read from the generated CSV. RNASeqCluster has a planted site association. MethylationCluster has the same category frequencies at all sites in the balanced fixture. |
 
 The fixture uses TCGA-style identifiers and artificial image intensities. It exercises the indexing and analysis code without distributing patient images. Data counts and institution labels for the real cohort must come from the local index.
+
+To configure the real audit, run the index command above and inspect the actual header record. In a study config set `genomics.patient_column` to the observed participant identifier header and `genomics.cluster_columns` to the exact headers of the categorical genomic cluster variables. The shipped real-data mapping is deliberately unset. An age, survival duration, grade or free-text field would answer a different question. Keep the configuration alongside the audit outputs so the analysis can be reproduced.
+
+The synthetic CSV uses hyphenated TCGA-style participant IDs. Imaging folder names use underscores and append a visit date. Each participant contributes one site and one cluster assignment per observed cluster variable.
+
+The audit trims surrounding whitespace, converts identifiers to uppercase and replaces hyphens with underscores before comparing them with the image index. It requires matching patient identifiers one-to-one. Extra sample or aliquot suffixes need a separately verified participant mapping. Missing cluster annotations are handled per field and are counted in the output. Zero cells are retained in the observed site-by-cluster counts.
+
+Run `python -m ml.confounding_audit --data synthetic` on the fixture. For the real cohort, use `python -m ml.confounding_audit --data real --config PATH` with the confirmed mapping. In the dataset's results directory, `tables/confounding_contingencies.csv` contains the descriptive counts, `tables/confounding_missingness.csv` shows the annotation coverage, and `tables/confounding_audit.csv` gives the statistical summaries. The dataset-level `confounding_audit_run.json` records the exact header record, selected columns, case-insensitive missing-value tokens, seed and configuration.

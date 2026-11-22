@@ -1,6 +1,6 @@
 PYTHON ?= python
 
-.PHONY: test lint index splits quick paper_stage1 paper_stage2 train_final report
+.PHONY: test lint index splits quick paper_stage1 paper_stage2 train_final report smoke
 test:
 	$(PYTHON) -m pytest
 
@@ -27,3 +27,6 @@ train_final:
 
 report:
 	$(PYTHON) -m ml.evaluate --data real
+
+smoke:
+	$(PYTHON) -m ml.smoke_pipeline
