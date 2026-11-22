@@ -1,0 +1,37 @@
+# Research data and trained weights
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/.gitkeep
+/results/checkpoints/*
+!/results/checkpoints/.gitkeep
+/results/runs/
+/results/synthetic/
+*.pth
+*.pt
+
+# Python, editors and developer environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+*.egg-info/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+
+# Next.js and JavaScript
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+npm-debug.log*

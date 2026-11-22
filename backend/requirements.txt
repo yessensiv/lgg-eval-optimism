@@ -1,0 +1,9 @@
+# Shared preprocessing and model loading are part of the inference runtime.
+torch
+torchvision
+numpy
+Pillow
+PyYAML
+fastapi
+uvicorn
+python-multipart

@@ -1,0 +1,11 @@
+# Install together in one clean environment. Generate the lock only after the
+# import and binary-compatibility checks pass.
+-r backend/requirements.txt
+albumentations
+pandas
+scipy
+scikit-learn
+matplotlib
+pytest
+httpx
+ruff
