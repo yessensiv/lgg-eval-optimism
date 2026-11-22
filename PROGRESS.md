@@ -2,14 +2,14 @@
 
 ## Current state
 
-Phase 2 passed. Resume at Phase 3. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88). The machine's earlier network restriction was resolved for installation by the user.
+Phase 3 passed. Resume at Phase 4. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88). The machine's earlier network restriction was resolved for installation by the user.
 
 | Phase | Status |
 | --- | --- |
 | 0 · Scaffold and environment | Verified |
 | 1 · Data and splits | Verified on generated TIFFs, including leakage, seed variation, low-count sites and B_matched partition sizes |
 | 2 · Models and training | Synthetic CPU fits and all three demo checkpoints verified |
-| 3 · Evaluation and statistics | Pending |
+| 3 · Evaluation and statistics | Verified on 20 complete synthetic OOF runs |
 | 4 · Audits | Pending |
 | 5 · Clinical pixel analytics | Pending |
 | 6 · FastAPI | Pending |
@@ -41,3 +41,7 @@ Run from the repository root with .venv active. In PowerShell use .\.venv\Script
 - The study groups by the TCGA tissue source site field. Real genomic column mapping awaits local inspection.
 - U-Net is the designated primary model. The seed list is 42, 43, 44. Windows training sets DataLoader workers to zero. The binary masks are scored at native resolution. Per-slice normalization is the default.
 - Logs, new test fixtures and temporary staging directories are inside this repository. Temporary files created by tests and runners may be cleaned up automatically with user approval already granted for that scope.
+
+## Phase 3 verification
+
+The primary-model smoke cohort produced 892 held-out predictions across four protocols, 25 patients and 20 folds. The report verifies native counts, membership, seed coverage and saved masks. It generated paired contrasts, site intervals for eligible sites, tumor-size summaries and seven plots. The full suite passed 132 tests before the final site-interval case was added. All seven final statistics tests, the final report invocation and Ruff passed. Run python -m ml.evaluate --data synthetic --model unet to regenerate the report from the saved CV outputs.

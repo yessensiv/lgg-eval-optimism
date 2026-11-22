@@ -1,6 +1,6 @@
 PYTHON ?= python
 
-.PHONY: test lint index splits quick paper_stage1 paper_stage2 train_final
+.PHONY: test lint index splits quick paper_stage1 paper_stage2 train_final report
 test:
 	$(PYTHON) -m pytest
 
@@ -24,3 +24,6 @@ paper_stage2:
 
 train_final:
 	$(PYTHON) -m ml.train_final --data real --model all
+
+report:
+	$(PYTHON) -m ml.evaluate --data real

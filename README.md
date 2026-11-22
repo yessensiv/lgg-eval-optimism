@@ -31,6 +31,7 @@ Use `.\scripts\setup_windows.ps1 -Offline` if the wheels are already present. On
 | `make paper_stage1` | `python -m ml.run_protocols --preset paper_stage1` |
 | `make paper_stage2` | `python -m ml.run_protocols --preset paper_stage2` |
 | `make train_final` | `python -m ml.train_final --data real --model all` |
+| `make report` | `python -m ml.evaluate --data real` |
 
 ## Inspect a split before training
 
