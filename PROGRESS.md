@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phases 0–8 are implemented. The synthetic science pipeline and in-process API passed. Next action when the real cohort arrives is indexing and inspection. The frontend production build remains unverified because registry DNS failed. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and fresh imports confirm torch 2.14.1+cu130, torchvision 0.29.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88).
+Phases 0–8 are implemented. The synthetic science pipeline and in-process API passed. Next action when the real cohort arrives is indexing and inspection. A fresh frontend production build passed with Next.js 16.4.6 using the installed dependencies. Live browser rendering still awaits verification. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and fresh imports confirm torch 2.14.1+cu130, torchvision 0.29.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88).
 
 | Phase | Status |
 | --- | --- |
@@ -13,7 +13,7 @@ Phases 0–8 are implemented. The synthetic science pipeline and in-process API 
 | 4 · Audits | Verified both planted effects in end-to-end synthetic smoke |
 | 5 · Clinical pixel analytics | Verified native geometry, brain proxy, conditional calibration and contours |
 | 6 · FastAPI | Verified using TestClient, a randomly initialized fixture and three independently trained synthetic demo checkpoints |
-| 7 · Dashboard | Implemented. Eight Node tests passed. Registry DNS prevented installing Next.js and verifying the production build and browser rendering. |
+| 7 · Dashboard | Eight Node tests passed. A fresh production build generated the static dashboard. Live browser rendering awaits verification. |
 | 8 · Documentation | Verified Make equivalents, required notices, local links, measured timings, source attribution and commands for the study outputs. |
 
 ## Executed checks
@@ -62,7 +62,7 @@ The primary-model smoke cohort produced 892 held-out predictions across four pro
 
 The full Python suite passed 180 tests in 49.28 seconds. Ruff and all eight Node tests passed. The Node tests cover multipart uploads, pending metrics, invalid payloads, independent comparison results, checkpoint errors and stale responses after file replacement. Run `node --test frontend/tests/api.test.mjs frontend/tests/predictions.test.mjs` from the repository root. The dashboard shows native PNG images supplied by the API. The page labels demo provenance and provides a persistent research-use disclaimer.
 
-The repo-local installer used Node v24.19.0 and npm 11.17.0. Dependency installation failed with ENOTFOUND for registry.npmjs.org. The requested npm production build was invoked and exited because the Next.js executable was unavailable. See results/local-checks/phase7-npm-install.log and phase7-next-build.log. Browser rendering remains unverified. To repeat with registry access, activate .venv, run `python -m scripts.setup_frontend`, then `npm --prefix frontend run build`.
+The repo-local installer used Node v24.19.0 and npm 11.17.0. The initial dependency installation failed with ENOTFOUND for registry.npmjs.org. The build at that time exited because the Next.js executable was unavailable. See results/local-checks/phase7-npm-install.log and phase7-next-build.log. Browser rendering remains unverified. To repeat with registry access, activate .venv, run `python -m scripts.setup_frontend`, then `npm --prefix frontend run build`.
 
 ## Phase 8 verification
 
@@ -74,7 +74,7 @@ The full suite passed 204 tests in 55.26 seconds. The single warning belongs to 
 
 The final cold smoke run used an empty output directory, trained all 20 folds, generated seven plots and passed both planted-signal assertions. It took 110.25 seconds. See `results/local-checks/final-cold-smoke/smoke.log` and `results/local-checks/final-cold-smoke/out/synthetic/{smoke_run,report}.json`. The standard `python -m ml.smoke_pipeline` also completed against the canonical output directory. Repeating the release check with the same settings reused all verified folds.
 
-The real MRI folder is absent at verification time. No real data, institutional counts, CSV header mapping, training time, protocol results or GPU fits have been verified. Once the data owner supplies the files, run the index only and obtain confirmation before the real pilot/quick batch. The local port test and browser/production build are the outstanding application checks. See the Phase 6 and Phase 7 records for the underlying runtime and npm errors.
+The real MRI folder is absent at verification time. No real data, institutional counts, CSV header mapping, training time, protocol results or GPU fits have been verified. Once the data owner supplies the files, run the index only and obtain confirmation before the real pilot/quick batch. At that stage the live server, browser rendering and production build still awaited verification. See the Phase 6 and Phase 7 records for the underlying runtime and npm errors.
 
 ## Network access recheck
 
@@ -82,4 +82,12 @@ After the data owner enabled network access, the repository’s virtual environm
 
 A localhost control bound and listened successfully, but connecting to that listener returned Windows socket error 10013. Uvicorn stalled while asyncio initialized its loopback socket pair, before application startup. Live HTTP and browser rendering remain unverified in this session. See `results/local-checks/net-on-loopback-20261122-200638878.log` and `results/local-checks/net-on-live-asgi-20261122-200638865.log`. The real-data folder was still absent on this recheck.
 
-After the owner confirmed computer access, the shell again verified access to the repository and returned DNS error 11001 for the npm registry. Neither the project nor its virtual environment contained an installed Next.js package. The execution service automatically rejected a request to run the repo-local installer with network access because sandbox escalation is disabled for this session. The build remains pending access to the registry or a complete repo-local set of dashboard dependencies.
+After the owner confirmed computer access, the shell again verified access to the repository and returned DNS error 11001 for the npm registry. Neither the project nor its virtual environment contained an installed Next.js package. The execution service automatically rejected a request to run the repo-local installer with network access because sandbox escalation is disabled for this session. At that point the build still required registry access or a complete set of local dashboard dependencies.
+
+## Fresh dashboard build verification
+
+The npm install log records exit code 0. On 2026-11-22, the frontend sources from checkout `6d476e1` and the dependencies installed in `.venv/frontend-node/node_modules` were copied to a temporary directory for verification. The original checkout was read-only. The build started without a `.next` directory or prior build cache.
+
+`npm --prefix frontend run build` exited 0 using Next.js 16.4.6 and webpack. It completed static generation for `/` and `/_not-found`. The new `frontend/.next/BUILD_ID` was `8DXMJFzQ6fNYZXmC8ZQWL`, and the generated dashboard at `frontend/.next/server/app/index.html` was 10,743 bytes. A live browser check is still pending.
+
+`data/raw/kaggle_3m` was absent. Indexing was skipped, so there are no institution counts or CSV headers to report.
