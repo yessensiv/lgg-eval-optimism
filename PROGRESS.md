@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase 4 passed. Resume at Phase 5. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88). The machine's earlier network restriction was resolved for installation by the user.
+Phase 5 passed. Resume at Phase 6. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and a fresh import confirm torch 2.14.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88). The machine's earlier network restriction was resolved for installation by the user.
 
 | Phase | Status |
 | --- | --- |
@@ -11,7 +11,7 @@ Phase 4 passed. Resume at Phase 5. The repository uses its isolated Python 3.12.
 | 2 · Models and training | Synthetic CPU fits and all three demo checkpoints verified |
 | 3 · Evaluation and statistics | Verified on 20 complete synthetic OOF runs |
 | 4 · Audits | Verified both planted effects in end-to-end synthetic smoke |
-| 5 · Clinical pixel analytics | Pending |
+| 5 · Clinical pixel analytics | Verified native geometry, brain proxy, conditional calibration and contours |
 | 6 · FastAPI | Pending |
 | 7 · Dashboard | Pending |
 | 8 · Documentation | Pending |
@@ -49,3 +49,7 @@ The primary-model smoke cohort produced 892 held-out predictions across four pro
 ## Phase 4 verification
 
 151 tests passed in 50.11 seconds and Ruff passed. python -m ml.smoke_pipeline completed training/resume, report and both audits, with 199 permutations and a Holm-adjusted signal check. Synthetic full-image raw site balanced accuracy was 1.0 (chance 0.2, adjusted p=0.035). The planted genomic field had Cramer's V=0.774597 and adjusted p=0.01. The balanced control had V=0 and adjusted p=1. The default standalone audit setting is 999 permutations. The 20 out-of-fold U-Net fits cost 75.51 seconds summed over completed fold manifests. See results/synthetic/smoke_run.json and results/local-checks/science-smoke-final.log.
+
+## Phase 5 verification
+
+17 targeted tests and Ruff passed. The standalone measurement CLI processed a native synthetic TIFF and its provided reference mask, producing results/synthetic/clinical-example/{analytics.json,contour.png,run.json}. It counted 130 mask pixels and 30,881 brain-proxy pixels. With null spacing the output contains no physical area.

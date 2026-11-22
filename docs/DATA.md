@@ -21,6 +21,12 @@ The participant identifier uses the first three underscore-delimited components 
 
 The fixture uses TCGA-style identifiers and artificial image intensities. It exercises the indexing and analysis code without distributing patient images. Data counts and institution labels for the real cohort must come from the local index.
 
+## Native-pixel measurements
+
+The area of the supplied or predicted mask is its total number of positive pixels. The brain proxy comprises native input pixels with at least one channel above zero. The percentage measures how much of that proxy is covered by the mask: `100 × overlap_px / brain_area_px`. The output reports off-brain mask pixels separately. When the brain proxy is empty, coverage is zero. An empty lesion has zero area, centroid and bounding-box coordinates.
+
+Centroids use zero-based column (x) and row (y) coordinates. Bounding boxes include their two endpoints. The contour is drawn on the original image grid. With the default null spacing, the output contains pixel measurements only. To request square millimeters, supply independently known native-image `spacing: [row_mm, column_mm]` in the config. The optional `area_mm2` multiplies mask pixels by those two values and represents in-plane area.
+
 To configure the real audit, run the index command above and inspect the actual header record. In a study config set `genomics.patient_column` to the observed participant identifier header and `genomics.cluster_columns` to the exact headers of the categorical genomic cluster variables. The shipped real-data mapping is deliberately unset. An age, survival duration, grade or free-text field would answer a different question. Keep the configuration alongside the audit outputs so the analysis can be reproduced.
 
 The synthetic CSV uses hyphenated TCGA-style participant IDs. Imaging folder names use underscores and append a visit date. Each participant contributes one site and one cluster assignment per observed cluster variable.
