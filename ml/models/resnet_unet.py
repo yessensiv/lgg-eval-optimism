@@ -3,6 +3,7 @@
 import logging
 import warnings
 from http.client import HTTPException
+from pathlib import Path
 
 from torch import nn
 from torch.nn import functional as F
@@ -28,6 +29,17 @@ class _BatchNorm2d(nn.BatchNorm2d):
 def _initialise_encoder(encoder, requested):
     if requested is None:
         return None
+    if requested == "smp-hub/resnet34.imagenet":
+        from huggingface_hub import hf_hub_download
+        from safetensors.torch import load_file
+        from segmentation_models_pytorch import encoders
+
+        settings = encoders.encoders["resnet34"]["pretrained_settings"]["imagenet"]
+        revision = settings["revision"]
+        cache = Path(__file__).resolve().parents[2] / ".cache" / "hf" / "hub"
+        filename = hf_hub_download(requested, "model.safetensors", revision=revision, cache_dir=cache)
+        encoder.load_state_dict(load_file(filename, device="cpu"), strict=True)
+        return f"{requested}@{revision}"
     name = str(requested).upper()
     if name == "IMAGENET":
         name = "DEFAULT"

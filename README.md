@@ -6,7 +6,11 @@ This evaluation study asks how much the estimated Dice score changes when the te
 
 ## Real-data results
 
-run the pipeline to generate
+**Paper Dice ladder** — run the pipeline to generate
+
+**Site shortcut audit.** A classifier using full images predicted tissue source site with 59.36% balanced accuracy on raw intensities and 59.33% after per-slice normalization. Excluding annotated tumor pixels gave 59.36% and 60.90%, respectively. All six intensity conditions exceeded four-site chance (25.00%) with Holm-adjusted *p* = 0.007. The mask-only classifier scored 27.21% (adjusted *p* = 0.360). The audit covered 109 patients. Site EZ had one patient and could not support a grouped holdout. [All shortcut conditions](results/tables/shortcut_audit.csv)
+
+**Genomic confounding audit.** Across the four eligible sites, none of the seven cluster fields showed a site association at Holm-adjusted *p* < 0.05. OncosignCluster had the largest observed Cramér's V (0.244, adjusted *p* = 0.399). The eligible sample varied by field because some annotations were missing. [Association tests](results/tables/confounding_audit.csv) · [Missingness by site](results/tables/confounding_missingness.csv)
 
 The synthetic cohort exercises the analysis and contains deliberately planted site and cluster effects. To inspect the estimated protocol differences after a real study run, open `results/tables/protocol_contrasts.csv`. Its differences are left protocol minus right protocol in Dice units. A positive A–B estimate means the slice split scored higher than the patient split on the same patients. The B_matched–C contrast compares randomly composed holdouts with whole-site holdouts at matched patient counts.
 
@@ -46,7 +50,7 @@ python -m zipfile -e data/raw/lgg-mri-segmentation.zip data/raw
 python -m ml.data_index --root data/raw/kaggle_3m --output-dir results/real/index
 ```
 
-The index prints the tissue source site, patients and slices per site, and the literal headers read from `data.csv`. Review those outputs before approving the first real training run. Set `genomics.patient_column` and `genomics.cluster_columns` to the verified headers for the real confounding audit. An unexpected patient or slice count generates a warning by default. Add `--strict` to make the count check fail. The release's real genomic header mapping is pending local inspection. [Data format, mapping and access terms](docs/DATA.md)
+The strict index verified 110 patients and 3,929 paired slices across five tissue source sites. EZ has one patient and 24 slices. The configuration maps the seven genomic cluster columns by their literal CSV headers. [Institution counts, headers and mapping](docs/DATA.md#real-institution-counts-and-csv-headers)
 
 ## Inspect a split before training
 
@@ -85,17 +89,17 @@ python -m ml.train --preset smoke --protocol B --model unet --seed 42 --fold 0
 
 The runner measures the first unfinished fit before starting the rest of a batch. It bases its time projection on that measurement. A completed run contains `best.pth`, `config.json`, `run.json`, `predictions.csv`, a sample manifest and prediction masks for review. It verifies checksums and the identities of the input files, code and configuration before reusing an existing run. The default output is `results/<dataset>/runs/<preset>`. New experiments with changed settings can specify a separate `--output-dir`.
 
-The ResNet model uses the ResNet-34 encoder from `segmentation_models_pytorch` when available, with a torchvision fallback and a shared U-Net decoder. Both providers read the same checkpoint layout. Set `training.encoder_weights` to `DEFAULT` to request pretrained weights. The default is random initialization. Download failures generate a warning in the run log.
+The real ResNet model starts from the SMP registry's pinned `smp-hub/resnet34.imagenet` weights. The loader looks in `.cache/hf/hub`, requests that revision if needed and loads the encoder tensors strictly. Set `HF_HUB_OFFLINE=1` to use only cached weights. The run manifest records the revision used. Smoke fits use random initialization. Set `training.encoder_weights` to `null` for a random-initialization ablation.
 
 ## Measured runtimes
 
 On this workstation the synthetic CPU pilot (B, fold 0, U-Net, seed 42) took **5.07 seconds** for one fit and its scoring. The final fresh end-to-end primary-model CPU smoke run took **110.25 seconds** with 20 fits, reporting and 199 permutations per audit. Each run writes its own measurement. The end-to-end time includes child process startup. [Pilot log](results/local-checks/phase2-single-fold-cpu.log) · [Full smoke timing](results/local-checks/final-cold-smoke/out/synthetic/smoke_run.json)
 
-The real cohort has no measured runtime yet. After approval, use `python -m ml.train --preset quick --protocol B --model unet --seed 42 --fold 0` for one real pilot. Use `python -m ml.run_protocols --preset quick --plan-only` to obtain the actual job count. Multiply the measured duration by that count for a first projection. Fold sizes, architecture, image size and early stopping affect elapsed time. Each batch runner also prints its own projection after measuring its first unfinished fit.
+On the RTX 4060 Laptop GPU, the real four-epoch quick pilot (protocol B, U-Net, seed 42, fold 0) took **167.93 s** for fitting, validation and held-out scoring. The full CLI invocation took **194.95 s**, including indexing, startup and artifact publication. At the measured fold speed the 60-fit quick grid projects to **2.80 h**. Each paper stage uses its own first paper fit for its projection. [Pilot manifest](results/real/runs/quick/B/unet/seed_42/fold_0/complete.json) · [Quick projection](results/real/quick_timing.json)
 
 ## Reproduce the tables and figures
 
-Run both paper presets to obtain the primary model's additional seeds and all three models' first seed. Then use the commands below from the repository root. Supply the verified real genomic mapping in the config first.
+Run both paper presets to obtain the primary model's additional seeds and all three models' first seed. Then use the commands below from the repository root. The configuration includes the verified real genomic mapping.
 
 ```shell
 python -m ml.evaluate --data real --preset paper_stage1 paper_stage2
@@ -138,7 +142,15 @@ Demo training uses a patient-level validation holdout from the full cohort. A su
 
 ## Dashboard
 
-Start the backend above. In another PowerShell session, activate the same repository environment and run the following commands. The installer keeps the Node packages in `.venv/frontend-node`. It needs access to the npm registry on the first run. Use Node.js 20.9 or newer.
+From the repository root on Windows, launch the local dashboard and API in two PowerShell windows with the installed dependencies.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_demo.ps1
+```
+
+Open `http://127.0.0.1:3000` when Next.js reports that it is ready. The launcher selects `results/checkpoints` for demo weights. Until real demo training and evaluation complete, the API reports unavailable models and pending study metrics. Press Ctrl+C in each service window to stop it.
+
+For a manual start, launch the backend as described above and run the following commands in a second PowerShell session. On a fresh checkout, the installer puts the Node packages in `.venv/frontend-node` and links them into the frontend. It needs the npm registry on the first run. Use Node.js 20.9 or newer. Skip the installer when the packages are already present.
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -148,11 +160,11 @@ npm --prefix frontend run build
 npm --prefix frontend run dev
 ```
 
-Open `http://127.0.0.1:3000`. Select one slice, choose a demo checkpoint and run segmentation, or compare all models. For a TIFF the server decodes the native preview with the prediction. The metrics panel reads the paper report separately. The frontend logic tests can run offline with `node --test frontend/tests/api.test.mjs frontend/tests/predictions.test.mjs`. The production build and browser rendering on this machine await a successful npm installation.
+Select one slice, choose a demo checkpoint and run segmentation, or compare all models. For a TIFF the server decodes the native preview with the prediction. The metrics panel reads the paper report separately. The frontend logic tests can run offline with `node --test frontend/tests/api.test.mjs frontend/tests/predictions.test.mjs`. The Windows production build passed using one build worker. [Build and API verification](PROGRESS.md#windows-checkout-verification)
 
 ## Interpretation and limitations
 
-The Kaggle release is described as approximately 110 patients from one TCGA-LGG dataset. Its actual local counts and distribution across sites must come from the index. Adjacent 2D slices from a patient can be nearly identical. Empty reference/prediction pairs score a Dice of one and can raise the all-slice mean. Use patient-pooled Dice and tumor-positive slice Dice alongside that mean. Several folds share training patients, which limits the interpretation of patient-bootstrap intervals and signed-rank p-values. A held-out tissue source site can differ in case mix as well as acquisition. Compare the B_matched control and both audits before interpreting a site effect.
+The indexed TCGA-LGG cohort is uneven across sites. DU contributes 45 patients and EZ contributes one. Adjacent 2D slices from a patient can be nearly identical. Empty reference/prediction pairs score a Dice of one and can raise the all-slice mean. Use patient-pooled Dice and tumor-positive slice Dice alongside that mean. Several folds share training patients, which limits the interpretation of patient-bootstrap intervals and signed-rank p-values. A held-out tissue source site can differ in case mix as well as acquisition. Compare the B_matched control and both audits before interpreting a site effect.
 
 The annotated target is FLAIR abnormality. Native TIFF pixel spacing is unavailable. The brain denominator is a simple nonzero-pixel proxy and the area is reported in pixels. Optional calibrated area requires independently supplied in-plane spacing in the configuration. These 2D data supply no validated volume estimate. The study has no clinical validation. The generated cohort verifies the pipeline only. [Data details and sources](docs/DATA.md) · [Metric and inference definitions](docs/PROTOCOL.md)
 

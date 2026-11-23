@@ -20,7 +20,7 @@
     "patience": 8,
     "grad_clip_norm": 1.0,
     "num_workers": 0,
-    "encoder_weights": null,
+    "encoder_weights": "smp-hub/resnet34.imagenet",
     "thresholds": [0.3, 0.4, 0.5, 0.6, 0.7],
     "amp": true
   },
@@ -30,7 +30,8 @@
     "confidence_level": 0.95
   },
   "genomics": {
-    "patient_column": null,
-    "cluster_columns": []
+    "patient_column": "Patient",
+    "cluster_columns": ["RNASeqCluster", "MethylationCluster", "miRNACluster", "CNCluster",
+                        "RPPACluster", "OncosignCluster", "COCCluster"]
   }
 }

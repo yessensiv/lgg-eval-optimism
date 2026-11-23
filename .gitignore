@@ -1,4 +1,8 @@
 # Research data and trained weights
+/.cache/
+/results/logs/
+/results/.*.lock
+/results/tables/.*.lock
 /data/*
 !/data/raw/
 /data/raw/*

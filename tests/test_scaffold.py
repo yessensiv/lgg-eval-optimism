@@ -13,7 +13,11 @@ def test_study_design_defaults():
     assert config["statistics"]["bootstrap_resamples"] == 10_000
     assert len(config["seeds"]) == len(set(config["seeds"])) == 3
     assert config["primary_model"] in {"unet", "resnet_unet", "attention_unet"}
-    assert config["genomics"] == {"patient_column": None, "cluster_columns": []}
+    assert config["genomics"]["patient_column"] == "Patient"
+    assert config["genomics"]["cluster_columns"] == [
+        "RNASeqCluster", "MethylationCluster", "miRNACluster", "CNCluster",
+        "RPPACluster", "OncosignCluster", "COCCluster",
+    ]
 
 
 def test_scaffold_from_any_working_directory():

@@ -12,16 +12,35 @@ The release contains MR images with manually annotated FLAIR abnormality masks. 
 
 The participant identifier uses the first three underscore-delimited components of the case folder. The second component is the TCGA tissue source site. The study uses it as a grouping variable. Acquisition protocols and scanner identities would need separate metadata. [NCI tissue source site codes](https://gdc.cancer.gov/resources-tcga-users/tcga-code-tables/tissue-source-site-codes)
 
+## Real institution counts and CSV headers
+
+The strict index verified 3,929 paired MRI slices and masks from 110 patients. EZ contributes one patient. Its held-out case remains in protocol C, and its site summary is descriptive. [Index table](../results/real/index/sites.csv)
+
+| TCGA tissue source site | Patients | Paired slices | `low_n` (fewer than five patients) |
+| --- | ---: | ---: | --- |
+| CS | 16 | 358 | No |
+| DU | 45 | 1,878 | No |
+| EZ | 1 | 24 | Yes |
+| FG | 14 | 640 | No |
+| HT | 34 | 1,029 | No |
+| **Total** | **110** | **3,929** | |
+
+The literal `data.csv` header, in source order, is recorded in the [index manifest](../results/real/index/run.json).
+
+```csv
+Patient,RNASeqCluster,MethylationCluster,miRNACluster,CNCluster,RPPACluster,OncosignCluster,COCCluster,histological_type,neoplasm_histologic_grade,tumor_tissue_site,laterality,tumor_location,gender,age_at_initial_pathologic,race,ethnicity,death01
+```
+
 ## Genomic metadata mapping
 
 | Input | Patient identifier | Cluster columns | Basis |
 | --- | --- | --- | --- |
-| Real Kaggle release | Pending inspection | Pending inspection | The local Kaggle archive has not been verified. The index command prints the observed CSV headers. |
+| Real Kaggle release | `Patient` | `RNASeqCluster`, `MethylationCluster`, `miRNACluster`, `CNCluster`, `RPPACluster`, `OncosignCluster`, `COCCluster` | The local CSV contains 110 distinct patient identifiers. These seven categorical fields represent genomic clusters. |
 | Generated fixture | `Patient` | `RNASeqCluster`, `MethylationCluster` | These exact headers were read from the generated CSV. RNASeqCluster has a planted site association. MethylationCluster has the same category frequencies at all sites in the balanced fixture. |
 
 The fixture uses TCGA-style identifiers and artificial image intensities. It exercises the indexing and analysis code without distributing patient images. Data counts and institution labels for the real cohort must come from the local index.
 
-To configure the real audit, run the index command above and inspect the actual header record. In a study config set `genomics.patient_column` to the observed participant identifier header and `genomics.cluster_columns` to the exact headers of the categorical genomic cluster variables. The shipped real-data mapping is deliberately unset. An age, survival duration, grade or free-text field would answer a different question. Keep the configuration alongside the audit outputs so the analysis can be reproduced.
+The real mapping is set in `configs/config.yaml`. The audit counts missing annotations separately for each cluster field and keeps the release's category labels.
 
 The synthetic CSV uses hyphenated TCGA-style participant IDs. Imaging folder names use underscores and append a visit date. Each participant contributes one site and one cluster assignment per observed cluster variable.
 

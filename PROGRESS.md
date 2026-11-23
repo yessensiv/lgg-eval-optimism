@@ -2,7 +2,13 @@
 
 ## Current state
 
-Phases 0–8 are implemented. The synthetic science pipeline and in-process API passed. Next action when the real cohort arrives is indexing and inspection. A fresh frontend production build passed with Next.js 16.4.6 using the installed dependencies. Live browser rendering still awaits verification. The repository uses its isolated Python 3.12.14 environment. All 68 requirements.lock distributions matched the installed versions. The setup log and fresh imports confirm torch 2.14.1+cu130, torchvision 0.29.1+cu130 and torch.cuda.is_available() = True on the RTX 4060 Laptop GPU (driver 610.88).
+The strict real-data index and the RTX 4060 Laptop GPU pilot have completed. The paper design schedules 60 fits in stage 1 and 40 in stage 2. Stage 1 started on the verified cohort. [Real data index and genomic mapping](docs/DATA.md#real-institution-counts-and-csv-headers) · [Pilot timings](README.md#measured-runtimes)
+
+The four-epoch quick pilot took 167.93 seconds including held-out scoring, or 194.95 seconds for the CLI. Both real audits finished. Site prediction exceeded chance for all six intensity conditions (adjusted *p* = 0.007 for each). The mask-only condition scored 27.21% against 25% chance (adjusted *p* = 0.360). Across seven genomic fields the smallest adjusted *p* was 0.399. [Audit results](README.md#real-data-results)
+
+All 204 Python tests passed with one legacy-fixture warning. Ruff passed and Next.js completed the production build with exit code 0. The current execution writes stdout, stderr and command wall times under `results/logs/`. The paper runner verifies completed fold manifests on restart. [Shortcut table](results/tables/shortcut_audit.csv) · [Confounding table](results/tables/confounding_audit.csv)
+
+The pretrained encoder preflight loaded `smp-hub/resnet34.imagenet` from the local Hugging Face cache at revision `7a57b34f723329ff020b3f8bc41771163c519d0c`. The cached safetensors file had SHA-256 `6549ccd46a2d20a0a74fca866cfc5c6f9b3672d468b0a92aa94a58545a61103e`.
 
 | Phase | Status |
 | --- | --- |
@@ -37,8 +43,7 @@ Run from the repository root with .venv active. In PowerShell use .\.venv\Script
 
 ## Open issues and assumptions
 
-- data/raw/kaggle_3m/ is absent. The user will supply it. Index only when present, show institution counts and literal CSV headers, then await confirmation before real training. Real estimates and a real-preset duration are unavailable.
-- The study groups by the TCGA tissue source site field. Real genomic column mapping awaits local inspection.
+- The real index passed strict count checks, and the seven genomic cluster columns are mapped in `configs/config.yaml`. The study groups by TCGA tissue source site. EZ has a single patient.
 - U-Net is the designated primary model. The seed list is 42, 43, 44. Windows training sets DataLoader workers to zero. The binary masks are scored at native resolution. Per-slice normalization is the default.
 - Logs, new test fixtures and temporary staging directories are inside this repository. Temporary files created by tests and runners may be cleaned up automatically with user approval already granted for that scope.
 
@@ -91,3 +96,13 @@ The npm install log records exit code 0. On 2026-11-22, the frontend sources fro
 `npm --prefix frontend run build` exited 0 using Next.js 16.4.6 and webpack. It completed static generation for `/` and `/_not-found`. The new `frontend/.next/BUILD_ID` was `8DXMJFzQ6fNYZXmC8ZQWL`, and the generated dashboard at `frontend/.next/server/app/index.html` was 10,743 bytes. A live browser check is still pending.
 
 `data/raw/kaggle_3m` was absent. Indexing was skipped, so there are no institution counts or CSV headers to report.
+
+## Windows checkout verification
+
+On 2026-11-22 the Python executable in `C:\Projects\lgg-eval-optimism\.venv` reported torch 2.14.1+cu130 and CUDA available on the NVIDIA GeForce RTX 4060 Laptop GPU. The raw-data directory contained only its tracked placeholder. Python's request to the Kaggle archive and pip's attempt to install kagglehub from PyPI each failed during DNS resolution (Windows error 11001). The official dataset page was reachable in Chrome.
+
+**Real study results** — run the pipeline to generate. Index counts, CSV headers, cluster mapping, pilot and paper runtimes, cross-validation Dice, both audits and real demo checkpoints are pending the cohort.
+
+The full Python suite passed 204 tests with one warning from the legacy synthetic fixture. Ruff passed, and all eight frontend tests passed. Next.js 16.4.6 built the production dashboard in this checkout with exit code 0. Parallel prerendering had failed with `EPERM` while creating a segment output directory. The successful invocation set `CIRCLE_NODE_TOTAL=1`, `UV_THREADPOOL_SIZE=1` and `CI=1` in the build process. See [build output](results/local-checks/real-study-verification/build-serial.log) and [Python test output](results/local-checks/real-study-verification/pytest.log).
+
+Uvicorn stalled while Windows initialized asyncio's loopback socket pair. Actual TCP requests to `127.0.0.1:8000/health` and `/metrics` each returned socket error 10013 before an HTTP response. The verification process exited. In a separate FastAPI TestClient check, both endpoints returned HTTP 200 for both configured frontend origins. Health listed zero loaded models and metrics returned `generated=false` with an empty list. The launcher command and working directory for each of its two PowerShell windows were checked with process creation intercepted. [Live attempt](results/local-checks/real-study-verification/uvicorn.log) · [In-process responses](results/local-checks/real-study-verification/api-in-process.log)
