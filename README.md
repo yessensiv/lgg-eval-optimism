@@ -8,9 +8,9 @@ This evaluation study asks how much the estimated Dice score changes when the te
 
 **Paper Dice ladder** — run the pipeline to generate
 
-**Site shortcut audit.** A classifier using full images predicted tissue source site with 59.36% balanced accuracy on raw intensities and 59.33% after per-slice normalization. Excluding annotated tumor pixels gave 59.36% and 60.90%, respectively. All six intensity conditions exceeded four-site chance (25.00%) with Holm-adjusted *p* = 0.007. The mask-only classifier scored 27.21% (adjusted *p* = 0.360). The audit covered 109 patients. Site EZ had one patient and could not support a grouped holdout. [All shortcut conditions](results/tables/shortcut_audit.csv)
+**Site shortcut audit.** The classifiers predict tissue source site once per held-out patient using the mean of that patient's slice descriptors. The summary reports mean and range across repeated patient splits for nearest centroid and logistic regression. [Classifier comparison](results/tables/shortcut_summary.csv) · [Raw masking check](results/tables/shortcut_masking.csv) · [Per-seed permutation tests](results/tables/shortcut_audit.csv)
 
-**Genomic confounding audit.** Across the four eligible sites, none of the seven cluster fields showed a site association at Holm-adjusted *p* < 0.05. OncosignCluster had the largest observed Cramér's V (0.244, adjusted *p* = 0.399). The eligible sample varied by field because some annotations were missing. [Association tests](results/tables/confounding_audit.csv) · [Missingness by site](results/tables/confounding_missingness.csv)
+**Genomic confounding audit.** The association table gives the patient count, test, effect size and Holm-adjusted p-value for each genomic field. The missingness table shows how many patients at each site have usable labels. [Association tests](results/tables/confounding_audit.csv) · [Missingness by site](results/tables/confounding_missingness.csv)
 
 The synthetic cohort exercises the analysis and contains deliberately planted site and cluster effects. To inspect the estimated protocol differences after a real study run, open `results/tables/protocol_contrasts.csv`. Its differences are left protocol minus right protocol in Dice units. A positive A–B estimate means the slice split scored higher than the patient split on the same patients. The B_matched–C contrast compares randomly composed holdouts with whole-site holdouts at matched patient counts.
 
@@ -103,7 +103,7 @@ Run both paper presets to obtain the primary model's additional seeds and all th
 
 ```shell
 python -m ml.evaluate --data real --preset paper_stage1 paper_stage2
-python -m ml.shortcut_audit --data real
+python -m ml.shortcut_audit --data real --cv-seeds 42 43 44 45 46 --permutations 9999
 python -m ml.confounding_audit --data real --config configs/config.yaml
 ```
 
@@ -117,7 +117,7 @@ The paper report writes to `results/`. A quick-only report uses `python -m ml.ev
 | `tables/site_c.csv`, `tables/site_c_intervals.csv`, `tables/tumor_size_tertiles.csv` | The report produces descriptive site results, intervals for eligible sites, and native positive-slice size strata. |
 | `plots/ladder.png`, `plots/institution_c.png`, `plots/patient_distributions.png` | The report plots protocol means, site holdouts and patient-level distributions. |
 | `plots/prediction_grid_{A,B,B_matched,C}.png` | The report reads saved held-out predictions and draws one grid per protocol alongside the source images and reference masks. |
-| `tables/shortcut_audit.csv`, `tables/shortcut_sites.csv`, `tables/shortcut_folds.csv` | The shortcut command writes the seven image/normalization conditions, site eligibility and held-out patient predictions. |
+| `tables/shortcut_audit.csv`, `tables/shortcut_sites.csv`, `tables/shortcut_folds.csv` | The shortcut command writes the per-seed scores, site eligibility and paired held-out patient predictions. It also writes the classifier summary and raw masking check linked above. |
 | `tables/confounding_audit.csv`, `tables/confounding_contingencies.csv`, `tables/confounding_missingness.csv` | The confounding command writes cluster associations, observed counts and missing annotation counts. |
 
 The split command writes `results/<dataset>/splits/<seed>/{index,sites,folds,assignments}.csv`. Each training fold saves native-resolution `tp, fp, fn, tn` in `predictions.csv`. The reporter checks the complete model and seed coverage of the requested presets, verifies the fold assignments and checks the source cohort against the training records. `report.json` records the verification method and number of folds checked. The method definitions and the treatment of small sites are in [Evaluation design](docs/PROTOCOL.md).

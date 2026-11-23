@@ -14,6 +14,8 @@ from ml.training_config import load_study_config
 
 def verify_signals(shortcut, confounding):
     raw = shortcut[(shortcut["region"] == "full") & (shortcut["normalization"] == "raw")]
+    if "classifier" in raw:
+        raw = raw[raw.classifier == "nearest_centroid"]
     planted = confounding[confounding["cluster_column"] == "RNASeqCluster"]
     if len(raw) != 1 or len(planted) != 1:
         raise AssertionError("Missing planted site or cluster audit result")
