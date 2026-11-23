@@ -1,0 +1,20 @@
+{
+  "exclusive_seconds": {
+    "uncached_loader_setup": 0.028081599999495666,
+    "loader_setup": 58.09938010000042,
+    "augmentation": 6.417597000050591,
+    "normalization": 13.420282100016266,
+    "collate": 0.5151851999871724,
+    "input_with_hashes": 3.274415499947281,
+    "logging": 0.7860143999987486
+  },
+  "inclusive_seconds": {
+    "uncached_loader_setup": 0.028081599999495666,
+    "loader_setup": 58.09938010000042,
+    "augmentation": 6.417597000050591,
+    "normalization": 21.16660619999493,
+    "collate": 0.5151851999871724,
+    "input_with_hashes": 23.62747980000131,
+    "logging": 0.7860143999987486
+  }
+}

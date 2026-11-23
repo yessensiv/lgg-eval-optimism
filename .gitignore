@@ -13,6 +13,8 @@
 /results/real/
 /results/synthetic/
 /results/local-checks/
+/results/profile/*/
+/results/profile/*.bundle
 *.pth
 *.pt
 

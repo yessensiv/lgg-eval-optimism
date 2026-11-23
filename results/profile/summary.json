@@ -1,0 +1,18 @@
+{
+  "baseline": "baseline-20261123T044825154182Z",
+  "cached": "candidate-20261123T045250453804Z",
+  "identity": "identity-20261123T045021678999Z",
+  "collate_replay": "cached-input-20261123T045514948198Z",
+  "reference_tag_commit": "21bd6798acf33747b876e3b07c009d7a2cdf6a89",
+  "observed_fold_epochs": 40,
+  "observed_epoch_savings_seconds": 16.53002320000087,
+  "uncached_setup_replay_seconds": 0.028081599999495666,
+  "cached_setup_in_fit_invocation_seconds": 41.23948329999985,
+  "epoch_equivalent_minutes_after_setup": 10.33315877166724,
+  "full_fold_speedup_measured": false,
+  "validation_positive_slices": 142,
+  "training_empty_slices_before_augmentation": 1721,
+  "archived_digests_verified": 27,
+  "completed_stage1_locks_present": 8,
+  "targeted_tests": "69 passed in 27.34s"
+}

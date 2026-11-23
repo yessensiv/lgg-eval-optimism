@@ -1,0 +1,30 @@
+{
+  "exclusive_seconds": {
+    "loader_setup": 41.23948329999985,
+    "augmentation": 6.24971569999434,
+    "normalization": 13.709783699983745,
+    "host_to_device": 0.48956869994071894,
+    "forward_backward_optimizer": 37.17615920000026,
+    "validation_inference_and_download": 0.9234780999995564,
+    "validation_batch": 0.3869387000286224,
+    "threshold_sweep_and_metrics": 0.030704199994943338,
+    "validation": 0.0004651000017474871,
+    "checkpoint": 0.03945650000059686,
+    "fit": 1.7041113000559562,
+    "logging": 0.5632984000003489
+  },
+  "inclusive_seconds": {
+    "loader_setup": 41.23948329999985,
+    "augmentation": 6.24971569999434,
+    "normalization": 21.42877689999841,
+    "host_to_device": 0.48956869994071894,
+    "forward_backward_optimizer": 37.17615920000026,
+    "validation_inference_and_download": 0.9553694999995059,
+    "validation_batch": 2.436498400003984,
+    "threshold_sweep_and_metrics": 2.4672025999989273,
+    "validation": 2.467667700000675,
+    "checkpoint": 0.03945650000059686,
+    "fit": 60.710381200000484,
+    "logging": 0.5632984000003489
+  }
+}

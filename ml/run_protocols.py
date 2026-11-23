@@ -21,6 +21,7 @@ from ml.fold_provenance import (
     same_training_sources,
 )
 from ml.provenance import ROOT, exclusive_run, write_run_log
+from ml.run_cleanup import cleanup_stale_folds
 from ml.smoke_test import generate_synthetic
 from ml.splits import PROTOCOLS, Fold, make_folds
 from ml.training_config import MODELS, PRESETS, load_study_config
@@ -242,6 +243,11 @@ def command(single=False):
         parser.error(f"{args.preset} requires --data {data}")
     if data == "synthetic" and args.device == "cuda":
         parser.error("The smoke preset runs on CPU")
+    root = args.output_dir or ROOT / config["paths"]["results"] / data / "runs" / args.preset
+    if not args.plan_only:
+        removed = cleanup_stale_folds(root)
+        if removed:
+            print(f"Removed {len(removed)} abandoned fold locks or staging directories.")
     index = prepare_index(config, data, strict=args.strict)
     jobs = plan_jobs(index, config, args, single=single)
     print(f"Planned {len(jobs)} {data} training runs using {args.preset}.", flush=True)
@@ -250,7 +256,6 @@ def command(single=False):
             print(job.relative_path.as_posix())
         return
 
-    root = args.output_dir or ROOT / config["paths"]["results"] / data / "runs" / args.preset
     try:
         import albumentations  # noqa: F401
         import torch

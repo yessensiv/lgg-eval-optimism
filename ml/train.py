@@ -29,34 +29,43 @@ def seed_training(torch, seed):
     torch.backends.cudnn.deterministic = True
 
 
-def _train_epoch(torch, model, loader, optimizer, scaler, device, amp, clip):
+def _to_device(tensor, device, **kwargs):
+    return tensor.to(device, **kwargs)
+
+
+def _update_batch(torch, model, images, targets, optimizer, scaler, device, amp, clip):
     from ml.losses import bce_dice_loss
 
+    optimizer.zero_grad(set_to_none=True)
+    with torch.autocast(device_type=device.type, enabled=amp):
+        logits = model(images)
+        loss = bce_dice_loss(logits, targets)
+    if not torch.isfinite(loss):
+        raise FloatingPointError("Nonfinite training loss")
+    scaler.scale(loss).backward()
+    scaler.unscale_(optimizer)
+    torch.nn.utils.clip_grad_norm_(model.parameters(), clip, error_if_nonfinite=not amp)
+    scaler.step(optimizer)
+    scaler.update()
+    return loss.detach().item()
+
+
+def _train_epoch(torch, model, loader, optimizer, scaler, device, amp, clip):
     model.train()
     total, count = 0.0, 0
     for batch in loader:
-        images = batch["image"].to(device)
-        targets = batch["mask"].to(device, dtype=torch.float32)
-        optimizer.zero_grad(set_to_none=True)
-        with torch.autocast(device_type=device.type, enabled=amp):
-            logits = model(images)
-            loss = bce_dice_loss(logits, targets)
-        if not torch.isfinite(loss):
-            raise FloatingPointError("Nonfinite training loss")
-        scaler.scale(loss).backward()
-        scaler.unscale_(optimizer)
-        torch.nn.utils.clip_grad_norm_(model.parameters(), clip, error_if_nonfinite=not amp)
-        scaler.step(optimizer)
-        scaler.update()
+        images = _to_device(batch["image"], device)
+        targets = _to_device(batch["mask"], device, dtype=torch.float32)
+        loss = _update_batch(torch, model, images, targets, optimizer, scaler, device, amp, clip)
         count += len(images)
-        total += loss.detach().item() * len(images)
+        total += loss * len(images)
     if not count:
         raise ValueError("The training split contains no images")
     return total / count
 
 
 def _native_probabilities(torch, model, images, grid, device):
-    probabilities = model(images.to(device)).float().sigmoid()
+    probabilities = model(_to_device(images, device)).float().sigmoid()
     return torch.nn.functional.interpolate(
         probabilities, size=grid, mode="bilinear", align_corners=False
     )[:, 0].cpu().numpy()
@@ -83,11 +92,12 @@ def _validate(torch, model, loader, device, thresholds):
     return choose_threshold(map(itemgetter(0), predictions), map(itemgetter(1), truths), thresholds)
 
 
-def _fit(torch, model, train_loader, val_loader, output, config, device, metadata):
+def _fit(torch, model, train_loader, val_loader, output, config, device, metadata, *, epoch_limit=None):
     training = config["training"]
     epochs, patience = training["epochs"], training["patience"]
-    if epochs < 1 or patience < 1:
-        raise ValueError("epochs and patience must both be positive")
+    stop = epochs if epoch_limit is None else min(epochs, epoch_limit)
+    if stop < 1 or patience < 1:
+        raise ValueError("epochs, epoch_limit and patience must be positive")
     amp = bool(training["amp"] and device.type == "cuda")
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=training["learning_rate"], weight_decay=training["weight_decay"]
@@ -97,7 +107,7 @@ def _fit(torch, model, train_loader, val_loader, output, config, device, metadat
     best, waiting = -float("inf"), 0
     history = []
     start = time.perf_counter()
-    for epoch in range(1, epochs + 1):
+    for epoch in range(1, stop + 1):
         mean_loss = _train_epoch(
             torch, model, train_loader, optimizer, scaler, device, amp, training["grad_clip_norm"]
         )
@@ -228,14 +238,16 @@ def train_one(index, fold, *, model_name, seed, config, output, device=None, dem
             warnings.showwarning = record_warning
             warnings.simplefilter("always", RuntimeWarning)
             train_rows, val_rows = index.iloc[list(fold.train)], index.iloc[list(fold.val)]
-            train_loader = make_loader(train_rows, training=True, **options)
-            val_loader = make_loader(val_rows, training=False, **options)
+            fit_options = {**options, "cache_inputs": training.get("cache_inputs", False)}
+            train_loader = make_loader(train_rows, training=True, **fit_options)
+            val_loader = make_loader(val_rows, training=False, **fit_options)
             model = build_model(
                 model_name, encoder_weights=training["encoder_weights"],
                 base_channels=metadata["base_channels"]
             ).to(target)
             metadata["encoder_weights_used"] = getattr(model, "encoder_weights_used", None)
             _fit(torch, model, train_loader, val_loader, output, config, target, metadata)
+            del train_loader, val_loader
             if not demo:
                 checkpoint = torch.load(output / "best.pth", map_location="cpu", weights_only=True)
                 model.load_state_dict(checkpoint["model_state"])

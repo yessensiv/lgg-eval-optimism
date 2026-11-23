@@ -92,6 +92,27 @@ def test_reject_invalid_preprocessing(tmp_path):
         preprocess_slice(np.full((2, 2, 3), np.nan), 2)
 
 
+@pytest.mark.parametrize("normalization", ["per_slice", "per_patient"])
+@pytest.mark.parametrize("image_size", [2, 8])
+def test_cached_loader_preserves_bytes_across_epochs_and_never_reopens(
+    tmp_path, monkeypatch, normalization, image_size
+):
+    from ml import dataset
+
+    frame, _ = cohort(tmp_path)
+    options = dict(image_size=image_size, normalization=normalization, training=True,
+                   batch_size=2, seed=721, num_workers=0)
+
+    def batch_bytes(loader):
+        return [[{k: v.numpy().tobytes() if hasattr(v, "numpy") else v for k, v in b.items()}
+                 for b in loader] for _ in range(2)]
+
+    expected = batch_bytes(make_loader(frame, **options))
+    cached = make_loader(frame, cache_inputs=True, **options)
+    monkeypatch.setattr(dataset, "_read_pair", lambda *_: pytest.fail("reopened a cached TIFF"))
+    assert batch_bytes(cached) == expected
+
+
 @pytest.mark.parametrize("workers", [0, 1])
 def test_loader_reproduces_two_epochs_of_shuffle_and_joint_augmentation(tmp_path, workers):
     import torch

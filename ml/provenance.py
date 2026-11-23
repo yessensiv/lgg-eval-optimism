@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @contextmanager
-def exclusive_run(path):
+def exclusive_run(path, *, wait=False):
     """Lock a stable file until the process exits, including after a hard interruption."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -24,14 +24,14 @@ def exclusive_run(path):
             import msvcrt
 
             try:
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
             except OSError as error:
                 raise RuntimeError(f"Training already active for {path}") from error
         else:
             import fcntl
 
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
             except BlockingIOError as error:
                 raise RuntimeError(f"Training already active for {path}") from error
         yield

@@ -112,18 +112,70 @@ def _training_transforms(seed):
     )
 
 
+def _read_pair(row):
+    with Image.open(Path(row["img_path"])) as source:
+        image = np.asarray(source)
+    with Image.open(Path(row["mask_path"])) as source:
+        mask = (np.asarray(source) != 0).astype(np.uint8)
+    return image, mask
+
+
+@dataclass
+class CachedPair:
+    image: np.ndarray
+    native_mask: np.ndarray
+    # Each table holds the exact float32 output for each uint8 channel value.
+    # Horizontal flipping changes pixel reduction order, so it gets its own table.
+    tables: tuple
+
+    @classmethod
+    def load(cls, row, image_size, stats, training):
+        image, mask = _read_pair(row)
+        tables = []
+        if image.dtype == np.uint8 and image.shape == (image_size, image_size, 3):
+            for view in ([image, image[:, ::-1]] if training else [image]):
+                normalized = normalize_slice(view, stats)
+                brain = view.any(axis=-1)
+                table = np.zeros((3, 256), dtype=np.float32)
+                for channel in range(3):
+                    values = view[..., channel][brain]
+                    table[channel, values] = normalized[..., channel][brain]
+                tables.append(table)
+        return cls(image, mask, tuple(tables))
+
+    def normalize(self, raw, stats):
+        for position, table in enumerate(self.tables):
+            view = self.image if position == 0 else self.image[:, ::-1]
+            if not np.array_equal(raw, view):
+                continue
+            # The read-only source is uint8. Only exact native orientations can hit;
+            # interpolation with different intensities follows the original algorithm.
+            output = np.empty(view.shape, dtype=np.float32)
+            for channel in range(3):
+                output[..., channel] = table[channel][view[..., channel]]
+            output[~view.any(axis=-1)] = 0
+            return output
+        return normalize_slice(raw, stats)
+
+
 class SliceDataset:
     """Map-style dataset of a single role. Torch collates its contiguous NumPy arrays."""
 
-    def __init__(self, index_subset, *, image_size, normalization, training, seed):
+    def __init__(self, index_subset, *, image_size, normalization, training, seed, cache_inputs=False):
         if normalization not in {"per_slice", "per_patient"}:
             raise ValueError(f"Unknown normalization mode: {normalization}")
+        if not isinstance(cache_inputs, bool):
+            raise ValueError("training.cache_inputs must be a boolean")
         self.rows = index_subset.to_dict("records")
         self.image_size = image_size
         self.training = training
         self.stats = (
             patient_statistics(index_subset, image_size) if normalization == "per_patient" else {}
         )
+        self.cache = [
+            CachedPair.load(row, image_size, self.stats.get(row["patient"]), training)
+            for row in self.rows
+        ] if cache_inputs else None
         self.reset_augmentation(seed)
 
     def reset_augmentation(self, seed):
@@ -133,23 +185,26 @@ class SliceDataset:
     def __len__(self):
         return len(self.rows)
 
+    def augment(self, raw, mask):
+        if self.augmentation is None:
+            self.augmentation = _training_transforms(self.augmentation_seed)
+        transformed = self.augmentation(
+            image=raw, mask=mask, brain=raw.any(axis=-1).astype(np.uint8)
+        )
+        # Bilinear geometry may spill intensities beyond the nearest-warped brain.
+        raw = np.where(transformed["brain"][..., None] != 0, transformed["image"], 0)
+        return raw, transformed["mask"]
+
     def __getitem__(self, idx):
         row = self.rows[idx]
-        with Image.open(Path(row["img_path"])) as source:
-            raw = resize_slice(source, self.image_size)
-        with Image.open(Path(row["mask_path"])) as source:
-            native_mask = (np.asarray(source) != 0).astype(np.uint8)
+        cached = self.cache[idx] if self.cache is not None else None
+        source, native_mask = (cached.image, cached.native_mask) if cached else _read_pair(row)
+        raw = resize_slice(source, self.image_size)
         mask = _resize_mask(native_mask, self.image_size)
         if self.training:
-            if self.augmentation is None:
-                self.augmentation = _training_transforms(self.augmentation_seed)
-            transformed = self.augmentation(
-                image=raw, mask=mask, brain=raw.any(axis=-1).astype(np.uint8)
-            )
-            # Bilinear geometry may spill intensities beyond the nearest-warped brain.
-            raw = np.where(transformed["brain"][..., None] != 0, transformed["image"], 0)
-            mask = transformed["mask"]
-        image = normalize_slice(raw, self.stats.get(row["patient"]))
+            raw, mask = self.augment(raw, mask)
+        stats = self.stats.get(row["patient"])
+        image = cached.normalize(raw, stats) if cached else normalize_slice(raw, stats)
         sample = {
             "image": np.ascontiguousarray(np.moveaxis(image, -1, 0)),
             "mask": np.ascontiguousarray(mask[None], dtype=np.float32),
@@ -174,7 +229,8 @@ def _seed_worker(_worker_id):
 
 
 def make_loader(
-    index_subset, *, image_size, normalization, batch_size, training, seed, num_workers=0
+    index_subset, *, image_size, normalization, batch_size, training, seed, num_workers=0,
+    cache_inputs=False,
 ):
     """Build with an explicit worker count. Training commands resolve the OS policy beforehand.
 
@@ -184,7 +240,7 @@ def make_loader(
 
     dataset = SliceDataset(
         index_subset, image_size=image_size, normalization=normalization,
-        training=training, seed=seed,
+        training=training, seed=seed, cache_inputs=cache_inputs,
     )
     generator = torch.Generator().manual_seed(seed)
     return torch.utils.data.DataLoader(

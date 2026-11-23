@@ -1,0 +1,32 @@
+{
+  "exclusive_seconds": {
+    "decode": 5.545745399966108,
+    "augmentation": 5.223082600005,
+    "normalization": 25.218820800051617,
+    "collate": 0.42501670000456215,
+    "host_to_device": 0.4622465000120428,
+    "forward_backward_optimizer": 36.8270203999964,
+    "validation_inference_and_download": 1.876381099993523,
+    "validation_batch": 0.3949710999713716,
+    "threshold_sweep_and_metrics": 0.03909359999488515,
+    "validation": 0.0004312999990361277,
+    "checkpoint": 0.04097550000005867,
+    "fit": 1.1866601000056107,
+    "logging": 0.5860580999997183
+  },
+  "inclusive_seconds": {
+    "decode": 5.545745399966108,
+    "augmentation": 5.223082600005,
+    "normalization": 25.218820800051617,
+    "collate": 0.42501670000456215,
+    "host_to_device": 0.4622465000120428,
+    "forward_backward_optimizer": 36.8270203999964,
+    "validation_inference_and_download": 1.9229135000005044,
+    "validation_batch": 8.852140600005441,
+    "threshold_sweep_and_metrics": 8.891234200000326,
+    "validation": 8.891665499999363,
+    "checkpoint": 0.04097550000005867,
+    "fit": 77.24044510000022,
+    "logging": 0.5860580999997183
+  }
+}
