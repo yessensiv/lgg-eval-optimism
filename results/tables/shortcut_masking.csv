@@ -1,0 +1,11 @@
+dataset,seed,classifier,n_patients,max_absolute_raw_feature_difference,patients_with_changed_raw_features,patients_with_changed_predicted_site
+real,42,nearest_centroid,109,13.80952380952381,109,0
+real,42,logistic_regression,109,13.80952380952381,109,2
+real,43,nearest_centroid,109,13.80952380952381,109,0
+real,43,logistic_regression,109,13.80952380952381,109,2
+real,44,nearest_centroid,109,13.80952380952381,109,2
+real,44,logistic_regression,109,13.80952380952381,109,2
+real,45,nearest_centroid,109,13.80952380952381,109,0
+real,45,logistic_regression,109,13.80952380952381,109,0
+real,46,nearest_centroid,109,13.80952380952381,109,0
+real,46,logistic_regression,109,13.80952380952381,109,2

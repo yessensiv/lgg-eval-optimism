@@ -1,0 +1,6 @@
+site,n_patients,eligible,low_n,reason,dataset
+CS,16,True,False,included,real
+DU,45,True,False,included,real
+EZ,1,False,True,singleton: no grouped holdout possible,real
+FG,14,True,False,included,real
+HT,34,True,False,included,real

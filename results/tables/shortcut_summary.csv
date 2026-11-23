@@ -1,0 +1,15 @@
+dataset,classification_level,classifier,region,normalization,n_seeds,balanced_accuracy_mean,balanced_accuracy_min,balanced_accuracy_max
+real,patient,nearest_centroid,full,raw,5,0.6018201447245566,0.5789390756302522,0.6253297152194212
+real,patient,nearest_centroid,full,per_patient,5,0.6297478991596639,0.6085229925303455,0.6457633053221288
+real,patient,nearest_centroid,full,per_slice,5,0.599671451914099,0.5850606909430439,0.6107551353874883
+real,patient,nearest_centroid,tumor_zeroed,raw,5,0.5992384453781513,0.5789390756302522,0.6166228991596638
+real,patient,nearest_centroid,tumor_zeroed,per_patient,5,0.6012470821661998,0.5699200513538749,0.6507119514472456
+real,patient,nearest_centroid,tumor_zeroed,per_slice,5,0.5982008636788049,0.5850606909430439,0.6107551353874883
+real,patient,nearest_centroid,mask_only,none,5,0.26317401960784315,0.24043825863678805,0.28427579365079364
+real,patient,logistic_regression,full,raw,5,0.7600344304388422,0.7459471288515406,0.7816614145658263
+real,patient,logistic_regression,full,per_patient,5,0.7247729925303454,0.706687675070028,0.7479575163398693
+real,patient,logistic_regression,full,per_slice,5,0.6350081699346405,0.5777077497665732,0.6979312558356676
+real,patient,logistic_regression,tumor_zeroed,raw,5,0.7579335901027078,0.7348360177404295,0.791296101774043
+real,patient,logistic_regression,tumor_zeroed,per_patient,5,0.6943242296918768,0.6721638655462185,0.7156658496732026
+real,patient,logistic_regression,tumor_zeroed,per_slice,5,0.6248996265172735,0.5811303688141922,0.659812675070028
+real,patient,logistic_regression,mask_only,none,5,0.31305555555555553,0.29901960784313725,0.34046160130718955
