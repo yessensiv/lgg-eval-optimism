@@ -1,1 +1,1 @@
-"""API for serving study results and separately trained demo checkpoints."""
+"""API for study results and inference with published fold or demo checkpoints."""

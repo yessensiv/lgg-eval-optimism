@@ -60,6 +60,23 @@ test("generated and pending study results are distinct, including source validat
   await assert.rejects(getMetrics(), /invalid evaluation/);
 });
 
+test("health and predictions preserve the selected fold and reject conflicting weight provenance", async (t) => {
+  const meta = { purpose: "evaluation", dataset: "real", weight_source: "real", preset: "paper_stage1",
+    protocol: "C", seed: 42, fold: 0, image_size: 32, normalization: "per_slice", threshold: 0.6,
+    checkpoint_sha256: "a".repeat(64) };
+  const health = { ...common, status: "ok", loaded_models: ["unet"], demo_models: {}, unavailable_models: {},
+    model_provenance: { unet: meta } };
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json(health));
+  assert.deepEqual(await getHealth(), health);
+  const real = { ...prediction, ...meta };
+  fetch.mock.mockImplementation(async () => Response.json(real));
+  assert.deepEqual(await predictSlice(file, "unet"), real);
+  fetch.mock.mockImplementation(async () => Response.json({ ...real, weight_source: "synthetic" }));
+  await assert.rejects(predictSlice(file, "unet"), /incomplete/);
+  fetch.mock.mockImplementation(async () => Response.json({ ...health, model_provenance: { unet: { ...meta, fold: null } } }));
+  await assert.rejects(getHealth(), /checkpoint inventory/);
+});
+
 test("predict posts original file, supports cancellation, and returns native outputs", async (t) => {
   const signal = new AbortController().signal;
   const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {

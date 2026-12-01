@@ -40,6 +40,7 @@ Thumbs.db
 # Next.js and JavaScript
 node_modules/
 .next/
+/frontend/.next-dashboard/
 out/
 *.tsbuildinfo
 npm-debug.log*

@@ -1,14 +1,28 @@
 import "./globals.css";
+import "./research.css";
+import { cache } from "react";
+import { cookies, headers } from "next/headers";
+import { readDashboardRecords } from "../lib/dashboard-records.mjs";
+import { LANGUAGE_COOKIE, PAGE_DESCRIPTION, preferredLanguage, translate } from "../lib/locale.mjs";
+import { LanguageProvider } from "./language";
+import { DashboardRecordsProvider } from "./study-ui";
 
-export const metadata = {
-  title: "LGG Evaluation Study",
-  description: "Explore native-pixel MRI segmentation outputs and cross-validation results for the LGG evaluation study.",
-};
+const requestLanguage = cache(async () => {
+  const [jar, requestHeaders] = await Promise.all([cookies(), headers()]);
+  return preferredLanguage(jar.get(LANGUAGE_COOKIE)?.value, requestHeaders.get("accept-language"));
+});
 
-export default function RootLayout({ children }) {
+export async function generateMetadata() {
+  return { title: "LGG Evaluation Study", description: translate(await requestLanguage(), PAGE_DESCRIPTION) };
+}
+
+export default async function RootLayout({ children }) {
+  const [language, records] = await Promise.all([requestLanguage(), readDashboardRecords()]);
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang={language}>
+      <body><LanguageProvider initialLanguage={language}>
+        <DashboardRecordsProvider records={records}>{children}</DashboardRecordsProvider>
+      </LanguageProvider></body>
     </html>
   );
 }

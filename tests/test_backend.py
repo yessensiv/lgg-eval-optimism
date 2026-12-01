@@ -9,6 +9,7 @@ import torch
 from PIL import Image
 
 from backend import main
+from backend.inference import load_models
 from ml.clinical_analytics import analyze, contour_overlay
 from ml.dataset import preprocess_slice
 from ml.models import build_model
@@ -39,26 +40,102 @@ def upload(client, content, *, mime="image/png", name="slice.png", model="unet")
     return client.post("/predict", params={"model": model}, files={"file": (name, content, mime)})
 
 
-def write_demo(directory):
-    directory.mkdir()
+def write_demo(directory, model="unet"):
+    directory.mkdir(parents=True, exist_ok=True)
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(17)
-        network = build_model("unet", base_channels=2).eval()
-    path = directory / "final_unet.pth"
+        network = build_model(model, base_channels=2).eval()
+    path = directory / f"final_{model}.pth"
     attrs = {
         "demo": True, "protocol": "final", "normalization": "per_slice", "image_size": 32,
         "base_channels": 2, "threshold": 0.5, "seed": 17,
     }
     torch.save({
-        **attrs, "status": "running", "architecture": "unet", "model_name": "unet",
+        **attrs, "status": "running", "architecture": model, "model_name": model,
         "model_state": network.state_dict(),
     }, path)
     sidecar = {
-        **attrs, "model": "unet", "status": "complete", "dataset": "synthetic",
+        **attrs, "model": model, "status": "complete", "dataset": "synthetic",
         "purpose": "demo", "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
     }
     path.with_suffix(".json").write_text(json.dumps(sidecar), encoding="utf-8")
     return network, path
+
+
+def write_fold_fixture(root):
+    fold = root / "real/runs/paper_stage1/C/unet/seed_42/fold_0"
+    fold.mkdir(parents=True)
+    config = {"dataset": "real", "protocol": "C", "image_size": 48, "normalization": "per_slice",
+              "training": {"thresholds": [0.4, 0.6]}}
+    meta = {"config": config, "model_name": "unet", "protocol": "C", "seed": 42, "fold": 0, "demo": False,
+            "image_size": config["image_size"], "normalization": config["normalization"], "base_channels": 2,
+            "threshold": 0.6, "best_epoch": 2}
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(meta["seed"])
+        network = build_model("unet", base_channels=meta["base_channels"]).eval()
+    torch.save({**meta, "status": "running", "architecture": "unet", "model_state": network.state_dict()},
+               fold / "best.pth")
+    history = [{"epoch": 1, "threshold": 0.4}, {"epoch": 2, "threshold": 0.6}]
+    (fold / "run.json").write_text(json.dumps({**meta, "status": "complete", "history": history}), encoding="utf-8")
+    (fold / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in fold.iterdir()}
+    (fold / "complete.json").write_text(json.dumps({"artifacts": hashes}), encoding="utf-8")
+    return fold, network, meta
+
+
+def test_workspace_real_first_with_independent_demo_fallback(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "ROOT", tmp_path)
+    monkeypatch.delenv("LGG_DEMO_CHECKPOINT_DIR", raising=False)
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"paths": {"results": str(tmp_path)}}), encoding="utf-8")
+    demos = tmp_path / "synthetic/checkpoints"
+    write_demo(demos)
+    write_demo(demos, "attention_unet")
+    with in_process_client(main.create_app(config_path=config)) as client:
+        assert client.get("/health").json()["model_provenance"]["unet"]["weight_source"] == "synthetic"
+
+    fold, network, meta = write_fold_fixture(tmp_path)
+    monkeypatch.setenv("LGG_DEMO_CHECKPOINT_DIR", "synthetic/checkpoints")  # Existing Windows launcher.
+    before = {p.name: (p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).digest()) for p in fold.iterdir()}
+    with in_process_client(main.create_app(config_path=config)) as client:
+        health = client.get("/health").json()
+        assert set(health["demo_models"]) == {"attention_unet"}
+        assert health["model_provenance"]["attention_unet"]["weight_source"] == "synthetic"
+        original = rgb_slice()
+        pred = upload(client, encode(original, "TIFF"), mime="image/tiff", name="slice.tif").json()
+        source = health["model_provenance"]["unet"]
+        assert all(pred[k] == v for k, v in source.items())
+        assert (pred["weight_source"], pred["purpose"], pred["preset"], pred["protocol"], pred["seed"], pred["fold"]) == (
+            "real", "evaluation", "paper_stage1", "C", 42, 0)
+        assert (source["image_size"], source["normalization"], source["threshold"]) == (
+            meta["image_size"], meta["normalization"], meta["threshold"])
+        assert source["checkpoint_sha256"] == before["best.pth"][1].hex()
+        batch = torch.from_numpy(preprocess_slice(original, meta["image_size"])).permute(2, 0, 1)[None]
+        with torch.inference_mode():
+            native = torch.nn.functional.interpolate(network(batch).sigmoid(), original.shape[:2],
+                                                     mode="bilinear", align_corners=False)
+        np.testing.assert_array_equal(decode(pred["mask_png"]) != 0, native[0, 0].numpy() >= meta["threshold"])
+    assert before == {p.name: (p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).digest()) for p in fold.iterdir()}
+
+    with (fold / "best.pth").open("ab") as handle:
+        handle.write(b"fixture damage")
+    with in_process_client(main.create_app(config_path=config)) as client:
+        health = client.get("/health").json()
+        assert "unet" not in health["loaded_models"] and "real fold" in health["unavailable_models"]["unet"]
+        assert health["model_provenance"]["attention_unet"]["purpose"] == "demo"
+        assert upload(client, encode(original, "PNG")).status_code == 503
+
+
+def test_fold_rejects_a_threshold_from_another_epoch(tmp_path):
+    fold, _, _ = write_fold_fixture(tmp_path)
+    run = json.loads((fold / "run.json").read_bytes())
+    run["history"][-1]["threshold"] = run["history"][0]["threshold"]
+    (fold / "run.json").write_text(json.dumps(run), encoding="utf-8")
+    marker = json.loads((fold / "complete.json").read_bytes())
+    marker["artifacts"]["run.json"] = hashlib.sha256((fold / "run.json").read_bytes()).hexdigest()
+    (fold / "complete.json").write_text(json.dumps(marker), encoding="utf-8")
+    models, errors = load_models(tmp_path / "checkpoints", study_results=tmp_path)
+    assert "unet" not in models and "real fold" in errors["unet"]
 
 
 @pytest.fixture(scope="module")

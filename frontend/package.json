@@ -6,7 +6,7 @@
     "dev": "next dev --webpack --hostname 127.0.0.1",
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1",
-    "test": "node --test tests/api.test.mjs tests/predictions.test.mjs"
+    "test": "node --test tests/api.test.mjs tests/predictions.test.mjs tests/study.test.mjs tests/locale.test.mjs"
   },
   "engines": {
     "node": ">=20.9.0"

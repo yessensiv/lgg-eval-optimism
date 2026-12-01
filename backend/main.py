@@ -1,4 +1,4 @@
-"""Local FastAPI service for the LGG evaluation study and standalone demo fits."""
+"""Local FastAPI service for the LGG evaluation study and single-slice inference."""
 
 import csv
 import logging
@@ -10,16 +10,18 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 
 from backend.inference import DISCLAIMER, load_models, predict
+from backend.study import study_details
+from backend.study_examples import study_example
 from ml.provenance import ROOT
 
 NOTE = (
-    "Cross-validation metrics describe the evaluation study. "
-    "The models served by /predict are separate demo fits."
+    "Cross-validation metrics summarize out-of-fold predictions. "
+    "Each workspace prediction identifies its fold checkpoint or separate demo fit."
 )
 MAX_UPLOAD_BYTES = 10 * 1024**2
 MAX_DIMENSION = 4096
@@ -30,6 +32,8 @@ MIME_FORMATS = {
     "image/tiff": "TIFF", "image/tif": "TIFF", "image/x-tiff": "TIFF",
 }
 ModelName = Literal["unet", "resnet_unet", "attention_unet"]
+Dataset = Literal["real", "synthetic"]
+Protocol = Literal["A", "B", "B_matched", "C"]
 LOGGER = logging.getLogger(__name__)
 
 
@@ -121,6 +125,9 @@ def _read_metrics(path):
 
 
 def create_app(*, checkpoint_dir=None, metrics_path=None, config_path=None):
+    # An explicitly supplied checkpoint directory can serve an isolated demo inventory.
+    # A study config or ordinary server startup uses its results tree for fold discovery.
+    use_study_results = checkpoint_dir is None or config_path is not None
     config_path = Path(config_path or ROOT / "configs/config.yaml")
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     results = ROOT / config.get("paths", {}).get("results", "results")
@@ -134,10 +141,14 @@ def create_app(*, checkpoint_dir=None, metrics_path=None, config_path=None):
         else:
             checkpoint_dir = results / "checkpoints"
     metrics_path = Path(metrics_path or results / "metrics_comparison.csv")
-    models, load_errors = load_models(Path(checkpoint_dir))
+    models, load_errors = load_models(Path(checkpoint_dir), study_results=results if use_study_results else None)
+    inventory = {name: record.provenance() for name, record in models.items()}
     app = FastAPI(title="LGG evaluation study", description=f"{DISCLAIMER} {NOTE}")
+    dashboard_origins = ["http://localhost:3000"] + [
+        f"http://127.0.0.1:{port}" for port in (3000, 3200, 3201, 3202)
+    ]
     app.add_middleware(
-        CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+        CORSMiddleware, allow_origins=dashboard_origins,
         allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
     )
 
@@ -145,8 +156,9 @@ def create_app(*, checkpoint_dir=None, metrics_path=None, config_path=None):
     def health():
         return {
             "status": "ok", "loaded_models": sorted(models), "unavailable_models": load_errors,
-            "demo_models": {m: {"dataset": record.dataset, "purpose": "demo"}
-                            for m, record in models.items()},
+            "model_provenance": inventory,
+            "demo_models": {name: {"dataset": meta["dataset"], "purpose": "demo"}
+                            for name, meta in inventory.items() if meta["purpose"] == "demo"},
             "disclaimer": DISCLAIMER, "note": NOTE,
         }
 
@@ -163,6 +175,17 @@ def create_app(*, checkpoint_dir=None, metrics_path=None, config_path=None):
             raise HTTPException(503, f"Study metrics are unavailable. {NOTE}") from exc
         return {**common, "generated": True, "metrics": records}
 
+    @app.get("/study")
+    def study(dataset: Dataset = "real"):
+        return {**study_details(results, dataset), "note": NOTE, "disclaimer": DISCLAIMER}
+
+    @app.get("/study/example")
+    def example(dataset: Dataset = "real", model: ModelName = "unet", protocol: Protocol = "C",
+                position: int = Query(0, ge=0)):
+        data_root = ROOT / config["paths"]["raw" if dataset == "real" else "synthetic"]
+        return {**study_example(results, data_root, dataset, model, protocol, position),
+                "disclaimer": DISCLAIMER}
+
     @app.post(
         "/predict", max_body_size=MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD,
         form_limits={"max_files": 1, "max_fields": 0},
@@ -171,10 +194,7 @@ def create_app(*, checkpoint_dir=None, metrics_path=None, config_path=None):
         image, warning = _decode(file)
         try:
             if model not in models:
-                raise HTTPException(
-                    503, f"Demo checkpoint for {model} is unavailable. "
-                    f"Run python -m ml.train_final --model {model} and restart the service.",
-                )
+                raise HTTPException(503, f"Checkpoint for {model} is unavailable. {load_errors[model]}")
             result = predict(models[model], image, spacing=spacing)
         finally:
             image.close()

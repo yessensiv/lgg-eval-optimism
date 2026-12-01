@@ -130,25 +130,25 @@ Start the server from the repository root with `python -m uvicorn backend.main:a
 
 | Endpoint | Response |
 | --- | --- |
-| `GET /health` | Names and training-data provenance of available demo models |
+| `GET /health` | Available models and their active checkpoint provenance in `model_provenance` |
 | `GET /metrics` | Generated real-study cross-validation rows, or a message that the report is pending |
-| `POST /predict?model=unet` | Native-resolution original, binary mask and contour PNGs encoded in base64, plus pixel measurements |
+| `POST /predict?model=unet` | Native-resolution original, mask and contour PNGs, pixel measurements and the provenance of the weights used |
 
-Upload one PNG, JPEG or TIFF in the multipart field `file`. The model selector also accepts `resnet_unet` and `attention_unet`. The API uses the normalization and threshold from the verified demo sidecar. A missing demo checkpoint yields HTTP 503. Grayscale or other converted inputs include a channel warning.
+Upload one PNG, JPEG or TIFF in the multipart field `file`. The model selector also accepts `resnet_unet` and `attention_unet`. Each architecture first loads `results/real/runs/paper_stage1/C/<model>/seed_42/fold_0/best.pth` read-only. The server checks the weights, run record and configuration against the fold manifest and uses the selected validation threshold. Grayscale or other converted inputs include a channel warning.
 
-For a local demonstration using the explicitly labeled synthetic demo weights, set `$env:LGG_DEMO_CHECKPOINT_DIR = 'results/synthetic/checkpoints'` in the PowerShell that launches Uvicorn. Train those small checkpoints with `python -m ml.train_final --data synthetic --model all --device cpu` if needed. The default server reads `results/checkpoints` for real-data demo weights. The metrics endpoint always reads the real evaluation report.
+When an architecture's fold checkpoint is absent, the server looks for its verified standalone demo in `LGG_DEMO_CHECKPOINT_DIR` (default `results/checkpoints`), then in `results/synthetic/checkpoints`. An invalid real checkpoint yields HTTP 503 for that architecture. The metrics endpoint reads the real evaluation report.
 
 Demo training uses a patient-level validation holdout from the full cohort. A successful real-data fit writes `results/checkpoints/final_<model>.pth` and its JSON sidecar. Synthetic demo fits use their own `results/synthetic/checkpoints` directory. The demo has no outer test set or cross-validation score.
 
 ## Dashboard
 
-From the repository root on Windows, launch the local dashboard and API in two PowerShell windows with the installed dependencies.
+On Windows, double-click `Open-Dashboard.cmd` in the repository root, or run the command below with the installed dependencies.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_demo.ps1
 ```
 
-Open `http://127.0.0.1:3000` when Next.js reports that it is ready. The launcher selects `results/checkpoints` for demo weights. Until real demo training and evaluation complete, the API reports unavailable models and pending study metrics. Press Ctrl+C in each service window to stop it.
+The launcher checks the API and dashboard before opening the browser. It tries dashboard port 3000 first, then 3200, 3201, and 3202 if necessary. Keep its window open and press Ctrl+C to stop the services it started. The workspace and comparison cards label each model's active weights. Restart an existing API process after changing checkpoints.
 
 For a manual start, launch the backend as described above and run the following commands in a second PowerShell session. On a fresh checkout, the installer puts the Node packages in `.venv/frontend-node` and links them into the frontend. It needs the npm registry on the first run. Use Node.js 20.9 or newer. Skip the installer when the packages are already present.
 
@@ -160,7 +160,7 @@ npm --prefix frontend run build
 npm --prefix frontend run dev
 ```
 
-Select one slice, choose a demo checkpoint and run segmentation, or compare all models. For a TIFF the server decodes the native preview with the prediction. The metrics panel reads the paper report separately. The frontend logic tests can run offline with `node --test frontend/tests/api.test.mjs frontend/tests/predictions.test.mjs`. The Windows production build passed using one build worker. [Build and API verification](PROGRESS.md#windows-checkout-verification)
+Select one slice and run segmentation with the selected model, or compare all models. For a TIFF the server decodes the native preview with the prediction. The metrics panel reads the paper report separately. Run the frontend tests offline with `npm --prefix frontend test`. The Windows production build passed using one build worker. [Build and API verification](PROGRESS.md#windows-checkout-verification)
 
 ## Interpretation and limitations
 

@@ -73,14 +73,54 @@ async function request(path, options) {
   return payload;
 }
 
+function validWeightProvenance(meta) {
+  if (!isObject(meta) || meta.weight_source !== meta.dataset || !["real", "synthetic"].includes(meta.dataset)
+      || !Number.isSafeInteger(meta.seed) || !Number.isSafeInteger(meta.image_size) || meta.image_size <= 0
+      || meta.normalization !== "per_slice" || !Number.isFinite(meta.threshold) || meta.threshold < 0 || meta.threshold > 1
+      || !/^[a-f0-9]{64}$/.test(meta.checkpoint_sha256)) return false;
+  if (meta.purpose === "demo") return meta.protocol === "final" && meta.fold === null && meta.preset === null;
+  return meta.purpose === "evaluation" && meta.dataset === "real" && nonempty(meta.protocol)
+    && nonempty(meta.preset) && Number.isSafeInteger(meta.fold) && meta.fold >= 0;
+}
+
 export async function getHealth(signal) {
   const body = await request("/health", { signal });
-  if (body.status !== "ok" || !Array.isArray(body.loaded_models)
-      || !isObject(body.demo_models) || !isObject(body.unavailable_models)
-      || !body.loaded_models.every((name) => MODEL_NAMES.includes(name)
-          && body.demo_models[name]?.purpose === "demo"
-          && ["real", "synthetic"].includes(body.demo_models[name].dataset))) {
+  const inventory = body.model_provenance;
+  const validModel = (name) => {
+    if (!MODEL_NAMES.includes(name)) return false;
+    if (inventory !== undefined) return validWeightProvenance(inventory[name]);
+    const legacy = body.demo_models[name];
+    return legacy?.purpose === "demo" && ["real", "synthetic"].includes(legacy.dataset);
+  };
+  if (body.status !== "ok" || !Array.isArray(body.loaded_models) || !isObject(body.demo_models)
+      || !isObject(body.unavailable_models) || (inventory !== undefined && !isObject(inventory))
+      || !body.loaded_models.every(validModel)) {
     throw new Error("The study API returned an invalid checkpoint inventory.");
+  }
+  return body;
+}
+
+export async function getStudyArtifact(path, dataset, signal) {
+  const body = await request(path, { signal });
+  if (body.dataset !== dataset) throw new Error("The study response belongs to a different cohort.");
+  if (path.startsWith("/study/example?")) {
+    const sample = body.sample;
+    if (!Number.isSafeInteger(body.total) || body.total < 0 || !Number.isSafeInteger(body.position)
+        || body.position < 0 || (sample !== null && (!isObject(sample) || body.position >= body.total
+          || !nonempty(sample.patient) || !nonempty(sample.site) || !MODEL_NAMES.includes(sample.model)
+          || !Number.isFinite(sample.dice) || !isObject(sample.colors)
+          || !["original", "reference", "prediction", "errors"].every((key) => isPng(sample.images?.[key]))))) {
+      throw new Error("The saved example is incomplete.");
+    }
+  } else {
+    const { index, report, audit } = body;
+    if ((index !== null && (!Array.isArray(index?.sites) || !Number.isSafeInteger(index.n_patients)
+          || !Number.isSafeInteger(index.n_slices)))
+        || (report !== null && (!Array.isArray(report?.models) || !report.models.length
+          || ![report.metrics, report.sites, report.contrasts].every(Array.isArray)))
+        || (audit !== null && (!Array.isArray(audit?.sites) || !Array.isArray(audit?.rows)))) {
+      throw new Error("The study response is incomplete.");
+    }
   }
   return body;
 }
@@ -110,13 +150,15 @@ function validAnalytics(a) {
 
 export async function predictSlice(file, modelName, signal) {
   validateFile(file);
-  if (!MODEL_NAMES.includes(modelName)) throw new Error("Choose one of the available demo models.");
+  if (!MODEL_NAMES.includes(modelName)) throw new Error("Choose one of the available study or demo models.");
   const form = new FormData();
   form.append("file", file, file.name);
   const result = await request(`/predict?model=${encodeURIComponent(modelName)}`, {
     method: "POST", body: form, signal,
   });
+  const hasProvenance = ["weight_source", "purpose", "fold", "preset", "protocol"].some((key) => key in result);
   if (result.model !== modelName || !["real", "synthetic"].includes(result.dataset)
+      || (hasProvenance && !validWeightProvenance(result))
       || ![result.width, result.height].every((value) => Number.isSafeInteger(value) && value > 0)
       || ![result.original_png, result.mask_png, result.overlay_png].every(isPng)
       || !validAnalytics(result.analytics)
