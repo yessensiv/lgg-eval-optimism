@@ -1,5 +1,10 @@
+import { sectionMessages } from "./section-messages.mjs";
+import { visualMessages } from "./visual-messages.mjs";
+
 // Each entry contains the English source, Kazakh, and Russian, in that order.
 export const messages = [
+  ...sectionMessages,
+  ...visualMessages,
   // Navigation and overview
   ["Interface language", "Интерфейс тілі", "Язык интерфейса"],
   ["Main navigation", "Негізгі мәзір", "Основная навигация"],

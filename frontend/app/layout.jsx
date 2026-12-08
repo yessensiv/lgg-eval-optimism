@@ -1,5 +1,7 @@
 import "./globals.css";
 import "./research.css";
+import "./sections.css";
+import "./dashboard.css";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { readDashboardRecords } from "../lib/dashboard-records.mjs";

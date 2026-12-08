@@ -20,7 +20,8 @@ export const CONTRASTS = [
 ];
 
 export function studyFormats(language) {
-  const format = (options) => new Intl.NumberFormat(language, options);
+  const numericLocale = language === "kk" && !Intl.NumberFormat.supportedLocalesOf("kk").length ? "ru" : language;
+  const format = (options) => new Intl.NumberFormat(numericLocale, options);
   const integer = format({ maximumFractionDigits: 0 });
   const number = format({ maximumFractionDigits: 1 });
   const decimal = format({ maximumSignificantDigits: 15, useGrouping: false });
@@ -36,7 +37,9 @@ export function studyFormats(language) {
   function probability(value) {
     if (!(value > 0 && value < 0.001)) return score(value);
     const [coefficient, exponent] = value.toExponential(2).split("e");
-    return `${mantissa.format(Number(coefficient))}e${exponent}`;
+    const superscripts = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    const power = exponent.replace(/[-+\d]/g, (c) => c === "-" ? "⁻" : c === "+" ? "⁺" : superscripts[Number(c)]);
+    return `${mantissa.format(Number(coefficient))} × 10${power}`;
   }
   function permutationProbability(value, permutations, familySize) {
     if (!Number.isFinite(value)) return "—";

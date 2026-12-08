@@ -18,7 +18,7 @@ test("a reversed two-sided contrast negates the difference and exchanges interva
 test("missing values, observed zeros and very small probabilities stay distinct", () => {
   assert.notEqual(score(null), score(0));
   assert.notEqual(probability(null), probability(0));
-  assert.equal(Number(probability(0.000012)), 0.000012);
+  assert.equal(probability(0.000012), "1.20 × 10⁻⁵");
 });
 
 test("only permutation minima are displayed as bounds for the selected Holm family", () => {

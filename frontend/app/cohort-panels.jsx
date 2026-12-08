@@ -22,7 +22,7 @@ export function SitePanel({ index, report, model, loading }) {
           const outcome = report?.sites.find((r) => r.site === site.site && r.model === model);
           return <tr key={site.site}><th scope="row"><span className="site-name">{site.site}</span>
             {site.low_n && <span className="low-n">{t("low n")}</span>}</th>
-            <td>{integer.format(site.n_patients)}</td><td>{integer.format(site.n_slices)}</td>
+            <td>{integer.format(site.n_patients)}</td><td>{Number.isFinite(site.n_slices) ? integer.format(site.n_slices) : "—"}</td>
             <td>{score(outcome?.mean_patient_dice)}</td>
             <td>{site.low_n ? t("Descriptive") : Number.isFinite(outcome?.ci_low) && Number.isFinite(outcome?.ci_high)
               ? `${percent(outcome.confidence_level)} [${score(outcome.ci_low)}${pairSeparator}${score(outcome.ci_high)}]` : "—"}</td>
@@ -56,7 +56,7 @@ export function ShortcutPanel({ audit, dataset, loading }) {
   const exclusions = audit?.sites.filter((s) => !s.eligible).map((s) => s.site) || [];
   return <section className="figure-card audit-panel" aria-labelledby="audit-title">
     <div className="card-intro">
-      <p className="kicker">{t("Patient-level classification")}</p>
+      <p className="kicker">{t("Independent cohort audit")}</p>
       <h2 id="audit-title">{t("Site shortcut audit")}</h2>
       <p>{t("Can image features predict the tissue source site? Balanced accuracy gives each eligible site equal weight.")}</p>
     </div>

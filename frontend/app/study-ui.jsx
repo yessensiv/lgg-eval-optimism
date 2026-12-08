@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { getStudyArtifact } from "../lib/api.mjs";
+import { IS_PUBLICATION, publishedStudy } from "../lib/publication.mjs";
 import { MODELS } from "../lib/study.mjs";
 import { useLanguage } from "./language";
 
@@ -20,7 +21,8 @@ export function useStudyArtifact(path, dataset, refreshKey) {
   const [resource, setResource] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
-    getStudyArtifact(path, dataset, controller.signal).then((data) => {
+    const load = IS_PUBLICATION ? publishedStudy : getStudyArtifact;
+    load(path, dataset, controller.signal).then((data) => {
       if (!controller.signal.aborted) setResource({ key, data });
     }).catch((error) => {
       if (!controller.signal.aborted) setResource({ key, error: error.message });
