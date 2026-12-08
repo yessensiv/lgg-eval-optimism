@@ -2,8 +2,8 @@
 
 Reports verify all metadata, CSVs and sample PNGs. A recorded cohort digest is
 compared with current source bytes when present. Legacy runs use fold membership
-and native ground-truth checks. The checkpoint must exist with a published digest.
-Its payload is not read because reporting consumes saved predictions, never weights.
+and native ground-truth checks. Checkpoints need a published digest. The two
+fold-0 anchors for training-code equivalence also have their bytes hashed.
 """
 
 import json
@@ -38,6 +38,14 @@ KEYS = ["patient", "site", "slice"]
 COUNTS = ["tp", "fp", "fn", "tn"]
 SAMPLE_COLUMNS = ["model", "protocol", "fold", "seed", *KEYS, "img_path", "mask_path",
                   "prediction_path"]
+
+_OLD_PAPER_CODE = "29922af14380cf5a2c1264cc479cddc2398e0664ec2c9da79dba7ddf9d728f2f"
+_NEW_PAPER_CODE = "3094e6c78d46120fc5efd32ee99547dc9beb87be6188592edd2f05abe72cae92"
+_EQUIVALENCE_DIR = Path(__file__).resolve().parents[1] / "docs" / "equivalence"
+_OLD_PAPER_FOLDS = {
+    ("paper_stage1", "A", "unet", 42): range(5),
+    ("paper_stage1", "A", "resnet_unet", 42): range(3),
+}
 
 
 def _require(condition, message):
@@ -137,6 +145,37 @@ def _verify_training(manifest, log, fold, data_hash, current_code, directory):
     return "legacy_counts_only", None
 
 
+def _paper_comparison_code(dataset, preset, identity, directory, manifest, verified):
+    """Authenticate the published fold 0 before pooling any fold with the old fingerprint."""
+    protocol, model, seed, fold = identity
+    group = (preset, protocol, model, seed)
+    _require(dataset == "real" and fold in _OLD_PAPER_FOLDS.get(group, ())
+             and manifest.get("manifest_version") == 2, f"Unapproved training code: {directory}")
+    # load_oof visits each group's directories in sorted order, starting with fold_0.
+    if fold == 0:
+        path = _EQUIVALENCE_DIR / f"{protocol}_{model}.json"
+        _require(path.is_file(), f"Missing training-code equivalence record: {path}")
+        record = _read_json(path)
+        expected = {"dataset": dataset, "preset": preset, "protocol": protocol, "model": model,
+                    "seed": seed, "fold": 0, "old_code_sha256": _OLD_PAPER_CODE,
+                    "new_code_sha256": _NEW_PAPER_CODE}
+        _require(all(record.get(k) == v for k, v in expected.items())
+                 and record.get("history_identical") is True, f"Invalid equivalence record: {path}")
+        for name in ("predictions.csv", "best.pth"):
+            digest = _digest_file(directory / name)
+            _require(digest == manifest["artifacts"][name] == record.get("original", {}).get(name)
+                     == record.get("verify_head", {}).get(name),
+                     f"Fold-0 equivalence checksum mismatch: {directory / name}")
+        verified[directory.parent] = {
+            **record, "folds_with_old_code": [],
+            "scope": "equivalence verified byte-for-byte on fold 0 only; "
+                     "remaining folds covered by extrapolation",
+        }
+    _require(directory.parent in verified, f"Missing verified original fold 0: {directory.parent}")
+    verified[directory.parent]["folds_with_old_code"].append(fold)
+    return _NEW_PAPER_CODE
+
+
 def _predictions(directory, log, fold, expected, truth, site_sizes):
     frame = pd.read_csv(directory / "predictions.csv", keep_default_na=False, dtype={
         "patient": str, "site": str, "matching_site": str,
@@ -211,6 +250,7 @@ def load_oof(roots: list[Path], index: pd.DataFrame, *, dataset: str, model=None
     data_hash = study_fingerprint(index)
     current_code = code_fingerprint()
     evidence = {"manifest_verified": 0, "legacy_signature_verified": 0, "legacy_counts_only": 0}
+    equivalences = {}
     site_sizes = index.groupby("site").patient.nunique()
     frames, samples, plans, seen, settings = [], [], {}, set(), {}
     for root in roots:
@@ -246,6 +286,10 @@ def load_oof(roots: list[Path], index: pd.DataFrame, *, dataset: str, model=None
                            encoder_weights_used=log.get("encoder_weights_used"), amp=log.get("amp"))
             if name == "resnet_unet":
                 fitting["encoder_package"] = packages.get(OPTIONAL_ENCODER_PACKAGE)
+            if code == _OLD_PAPER_CODE:
+                fitting["training_code"] = _paper_comparison_code(
+                    dataset, root.name, identity, directory, manifest, equivalences,
+                )
             _require(settings.setdefault(name, fitting) == fitting, f"Incompatible training settings: {name}")
             _require(fold.summary(index) == log["fold_summary"], f"Fold provenance mismatch: {directory}")
             expected = pd.MultiIndex.from_frame(index.iloc[list(fold.test)][KEYS])
@@ -263,4 +307,6 @@ def load_oof(roots: list[Path], index: pd.DataFrame, *, dataset: str, model=None
                       "training image identity is unverified.", UserWarning, stacklevel=2)
     result = pd.concat(frames, ignore_index=True)
     result.attrs["cohort_verification"] = {"current_dataset_sha256": data_hash, **evidence}
+    if equivalences:
+        result.attrs["cohort_verification"]["training_code_equivalence"] = list(equivalences.values())
     return result, pd.DataFrame(samples, columns=SAMPLE_COLUMNS)

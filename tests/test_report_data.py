@@ -35,21 +35,24 @@ def source_index(tmp_path):
     return pd.DataFrame(rows, columns=[*KEYS, "img_path", "mask_path", "has_tumor"])
 
 
-def publish(root, index, *, protocols=PROTOCOLS, first_fold=False):
+def publish(root, index, *, protocols=PROTOCOLS, first_fold=False,
+            dataset="synthetic", model="unet", seed=12):
+    directories = []
     for protocol in protocols:
         cfg = {
-            "protocol": protocol, "dataset": "synthetic", "k_folds": 2, "validation_fraction": 0.15,
+            "protocol": protocol, "dataset": dataset, "k_folds": 2, "validation_fraction": 0.15,
             "min_patients_per_site": 5, "image_size": 4, "training": {}, "dataset_seed": 3,
             "normalization": "per_slice",
         }
-        folds = make_folds(index, protocol, 12, k=2)
+        folds = make_folds(index, protocol, seed, k=2)
         for fold in (folds[:1] if first_fold else folds):
-            path = root / protocol / "unet" / "seed_12" / f"fold_{fold.fold}"
+            path = root / protocol / model / f"seed_{seed}" / f"fold_{fold.fold}"
             path.mkdir(parents=True)
+            directories.append(path)
             write_json(path / "config.json", cfg)
             write_json(path / "run.json", {
                 "config": cfg, "status": "complete", "demo": False, "protocol": protocol,
-                "model_name": "unet", "seed": 12, "fold": fold.fold, "fold_summary": fold.summary(index),
+                "model_name": model, "seed": seed, "fold": fold.fold, "fold_summary": fold.summary(index),
             })
             rows, samples, kinds = [], [], set()
             for r in index.iloc[list(fold.test)].itertuples():
@@ -60,8 +63,8 @@ def publish(root, index, *, protocols=PROTOCOLS, first_fold=False):
                 item = {key: getattr(r, key) for key in KEYS}
                 rows.append({
                     **item, **counts, "dice": metrics_from_counts(**counts)["dice"],
-                    "role": "test", "has_tumor": r.has_tumor, "model": "unet",
-                    "protocol": protocol, "fold": fold.fold, "seed": 12, "height": 3, "width": 4,
+                    "role": "test", "has_tumor": r.has_tumor, "model": model,
+                    "protocol": protocol, "fold": fold.fold, "seed": seed, "height": 3, "width": 4,
                     "fold_low_n": fold.low_n, "site_low_n": True, "low_n": True,
                     "matching_site": fold.matching_site or "",
                 })
@@ -75,6 +78,7 @@ def publish(root, index, *, protocols=PROTOCOLS, first_fold=False):
             (path / "best.pth").write_bytes(b"fixture checkpoint, unused for reporting")
             files = {item.name: _digest_file(item) for item in path.iterdir()}
             write_json(path / "complete.json", {"signature": "1" * 64, "artifacts": files})
+    return sorted(directories)
 
 
 def reseal(directory, artifact):

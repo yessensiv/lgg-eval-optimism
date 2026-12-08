@@ -14,21 +14,21 @@ from tests.test_report_data import publish, reseal, write_json
 from tests.test_report_data import source_index as source_index
 
 
-def signed_runs(root, index):
-    publish(root, index)
+def signed_runs(root, index, *, code=None, **publish_options):
+    directories = publish(root, index, **publish_options)
     versions = {key: metadata.version(key) for key in ENV_PACKAGES}
     try:
         versions[OPTIONAL_ENCODER_PACKAGE] = metadata.version(OPTIONAL_ENCODER_PACKAGE)
     except metadata.PackageNotFoundError:
         versions[OPTIONAL_ENCODER_PACKAGE] = None
-    environment = {"dataset_sha256": study_fingerprint(index), "code_sha256": code_fingerprint(),
+    environment = {"dataset_sha256": study_fingerprint(index), "code_sha256": code or code_fingerprint(),
                    "versions": versions, "device": "cpu"}
     jobs = []
-    for directory in sorted(root.glob("*/*/seed_*/fold_*")):
+    for directory in directories:
         log = json.loads((directory / "run.json").read_text())
         cfg = {k: v for k, v in log["config"].items() if k not in ("protocol", "dataset")}
         fold = make_folds(index, log["protocol"], log["seed"], k=2)[log["fold"]]
-        job = Job(log["protocol"], "unet", log["seed"], fold)
+        job = Job(log["protocol"], log["model_name"], log["seed"], fold)
         log.update(device="cpu", packages={k.replace("-", "_"): v for k, v in versions.items() if v is not None},
                    encoder_weights_used=None)
         write_json(directory / "run.json", log)

@@ -1,0 +1,21 @@
+{
+  "dataset": "real",
+  "preset": "paper_stage1",
+  "protocol": "A",
+  "model": "unet",
+  "seed": 42,
+  "fold": 0,
+  "old_code_sha256": "29922af14380cf5a2c1264cc479cddc2398e0664ec2c9da79dba7ddf9d728f2f",
+  "new_code_sha256": "3094e6c78d46120fc5efd32ee99547dc9beb87be6188592edd2f05abe72cae92",
+  "original": {
+    "predictions.csv": "3e043c49f2ec3e75a6e52bba9649646a3f40a5239965cfcbead398e244fa3e44",
+    "best.pth": "f32b0560890b1efdb4474df659691b833017bbf4a0fe785c90ce02a777624cfb"
+  },
+  "verify_head": {
+    "predictions.csv": "3e043c49f2ec3e75a6e52bba9649646a3f40a5239965cfcbead398e244fa3e44",
+    "best.pth": "f32b0560890b1efdb4474df659691b833017bbf4a0fe785c90ce02a777624cfb"
+  },
+  "best_epoch": 32,
+  "history_identical": true,
+  "date": "2026-11-25"
+}
