@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useId, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ScanSearch } from "lucide-react";
 import { archiveState, fromPointer, initialPoint, outcomes, size, stepPixel } from "../lib/error-pixels.mjs";
 import { MODELS } from "../lib/study.mjs";
 import { seedScope, sourceLabel } from "../lib/overview-data.mjs";
 import { useLanguage } from "./language";
+import { ChartExport } from "./chart-export";
 import { ModelLabel } from "./study-ui";
 import { loadExample, loupeSide, paintLoupe, paintMap } from "./error-raster.mjs";
 
@@ -131,8 +132,34 @@ function Inspector({images,sample,model,settings,setSettings}) {
       <Magnifier plane={planes[active]} map={images.maps[active]} point={point}/>
       <div className="ea-totals">
         {selected.map(name=><PixelBars key={name} map={images.maps[name]} peak={peak}/>)}
+        <PixelDownload {...{sample,images,selected,peak,scope}}/>
         <p>{t("Counts cover the full slice, including hidden layers.")}<small>{scope}</small></p>
       </div>
     </div>
   </div>;
+}
+
+function PixelDownload({sample,images,selected,peak,scope}) {
+  const {t,integer}=useLanguage();
+  const uid=useId().replace(/[^a-z0-9]/gi,"");
+  const caption=[scope,sample.protocol,t("Fold {fold}",sample),sample.patient,"TSS "+sample.site,t("Slice {number}",{number:sample.slice})].join(" · ");
+  return <ChartExport name={"pixels-"+sample.patient+"-"+sample.slice} title={t("Pixel counts")} scope={caption}
+    notes={[t("Example selection is not random."),t("Counts cover the full slice, including hidden layers.")]}>
+    <svg viewBox={"0 0 820 "+selected.length*190} fill="var(--ink)" fontSize="16">
+      <defs>{outcomes.map(({key,color},i)=><pattern key={key} id={uid+key} width="8" height="8" patternUnits="userSpaceOnUse"
+        patternTransform={"rotate("+[-45,45,0][i]+")"}>
+        <rect width="8" height="8" fill={color}/><path d="M1 0V8" stroke="black" strokeWidth="2" opacity=".75"/>
+      </pattern>)}</defs>
+      {selected.map((name,j)=><g key={name} transform={"translate(0 "+j*190+")"}>
+        <text x="8" y="28" fontWeight="bold">{MODELS[name]}</text>
+        {outcomes.map(({key,short},i)=>{
+          const count=images.maps[name].counts[key], y=60+i*44;
+          return <g key={key}><text x="8" y={y+7}>{key.toUpperCase()+"  ·  "+t(short)}</text>
+            <rect x="320" y={y-9} width={415} height="19" fill="var(--raised)"/>
+            <rect x="320" y={y-9} width={peak ? 415*count/peak : 0} height="19" fill={"url(#"+uid+key+")"}/>
+            <text x="810" y={y+7} textAnchor="end">{integer.format(count)}</text></g>;
+        })}
+      </g>)}
+    </svg>
+  </ChartExport>;
 }

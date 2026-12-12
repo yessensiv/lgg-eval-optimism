@@ -1,17 +1,14 @@
 import { Table2 } from "lucide-react";
 import { trainingSeeds } from "../lib/overview-data.mjs";
 import { PROTOCOLS } from "../lib/study.mjs";
-import { ProtocolChart, ContrastChart } from "./evaluation-charts";
 import { useLanguage } from "./language";
 import { ModelLabel, ProtocolLabel } from "./study-ui";
 
-export function Staircase({ report, loading, model, error, onModel, active = true }) {
+export function Staircase({ report, scope }) {
   const { t, integer, percent, score } = useLanguage();
   const showSeeds = report?.models.some(name => trainingSeeds(report, name).length);
-  return <section className="evaluation-results" id="study-metrics" aria-labelledby="stair-title">
-    <div className="chart-pair"><ProtocolChart report={report} loading={loading} error={error} active={active}/>
-      <ContrastChart report={report} model={model} onModel={onModel} loading={loading} active={active}/></div>
-    <details className="figure-card metrics-table chart-data"><summary><Table2 size={17}/>{t("Cross-validation table")}</summary>
+  return <section className="evaluation-results">
+    <details className="figure-card metrics-table chart-data"><summary><Table2 size={17}/>{t("Cross-validation table")} {scope && <small>{scope}</small>}</summary>
       {report?.metrics?.length ? <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Cross-validation results")}>
         <table><thead><tr>{["Model","Protocol","Patients",...(showSeeds ? ["Training seed IDs"] : []),"Patient-level pooled Dice","Patient-level IoU","Positive-slice Dice","Empty-slice FP rate"]
           .map((name)=><th key={name}>{t(name)}</th>)}</tr></thead>

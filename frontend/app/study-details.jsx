@@ -6,12 +6,9 @@ import { IS_PUBLICATION } from "../lib/publication.mjs";
 import { SectionHeading } from "./section-ui";
 import { useLanguage } from "./language";
 import { SitePanel, ShortcutPanel, Provenance } from "./cohort-panels";
-import dynamic from "next/dynamic";
 import { FoldViewer } from "./fold-viewer";
 import { ReportFigure } from "./report-source";
 import UploadWorkspace from "./upload-workspace";
-
-const Staircase = dynamic(() => import("./staircase").then(m => m.Staircase));
 
 function Workspace({ refreshKey }) {
   const [attempt, retry] = useState(0);
@@ -48,7 +45,7 @@ function Gallery({ selection, model, archive, refreshKey }) {
   </section>;
 }
 
-export default function StudyDetails({ detail, report, model, onModel, index, live, selection, refreshKey }) {
+export default function StudyDetails({ detail, report, model, index, live, selection, refreshKey }) {
   const { t } = useLanguage();
   const sameCohort = index?.sites?.length && live.data?.index?.sites?.length === index.sites.length &&
     index.sites.every(s => live.data.index.sites.some(other => other.site === s.site && other.n_patients === s.n_patients));
@@ -56,11 +53,9 @@ export default function StudyDetails({ detail, report, model, onModel, index, li
   return <>
     {detail === "sites" && <SectionHeading title="Tissue source sites (TSS)" description="Compare results by TSS, an institution proxy."/>}
     {detail === "methods" && <SectionHeading title="Study methods" description="See how the scores and uncertainty were calculated."/>}
-    {detail === "contrasts" && <SectionHeading title="Paired comparisons" description="A splits slices and B splits patients. B_matched matches the patient counts in C. C reserves one tissue source site (TSS) for testing. TSS is an institution proxy."/>}
     {["case-gallery","fold-viewer"].includes(detail) && <SectionHeading title="Explore predictions" description="View results by protocol and inspect saved predictions."/>}
     {detail === "workspace" && <Workspace refreshKey={refreshKey}/>}
     {["case-gallery","fold-viewer"].includes(detail) && <Gallery selection={selection} model={model} archive={detail === "fold-viewer"} refreshKey={refreshKey}/>}
-    {detail === "contrasts" && <Staircase report={report} model={model} onModel={onModel} loading={selection.loading}/>}
     {detail === "sites" && <><SitePanel index={index} report={report} model={model} loading={live.loading}/>
       <ShortcutPanel audit={audit} dataset={selection.dataset} loading={live.loading}/></>}
     {detail === "methods" && <Provenance data={{ report, index, audit }} dataset={selection.dataset}/>}

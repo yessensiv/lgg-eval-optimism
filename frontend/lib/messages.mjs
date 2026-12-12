@@ -7,7 +7,9 @@ import { shellMessages } from "./shell-messages.mjs";
 import { scaleMessages } from "./scale-messages.mjs";
 
 // Each entry contains the English source, Kazakh, and Russian, in that order.
+import { scienceMessages } from "./science-messages.mjs";
 export const messages = [
+  ...scienceMessages,
   ...cohortMessages,
   ...overviewMessages,
   ["equivalence verified byte-for-byte on fold 0 only; remaining folds covered by extrapolation", "Байт бойынша сәйкестік тек 0-фолдта тексерілді. Қалған фолдтар үшін қорытынды экстраполяцияға негізделген.", "Побайтовое совпадение проверили только на фолде 0. На остальные фолды вывод распространили экстраполяцией."],

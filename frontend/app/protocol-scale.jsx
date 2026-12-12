@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { MODELS, PROTOCOLS } from "../lib/study.mjs";
+import { ChartExport, modelInk, SymbolMark } from "./chart-export";
+import { reportSeedScope, sourceLabel } from "../lib/overview-data.mjs";
 import { useLanguage } from "./language";
 
 const modelOrder = ["unet", "attention_unet", "resnet_unet"];
@@ -213,6 +215,7 @@ export function ProtocolScale({report, view, onModel, protocol, onProtocol}) {
   }));
   const outsideFocus = series.some(row => row.values.some(v =>
     Number.isFinite(v) && (v < focusRange[0] || v > focusRange[1])));
+  const scope = [sourceLabel(view.state,t),reportSeedScope(report,t) || t("Training seeds not recorded")].join(" · ");
   const rangeLabel = focusRange.map(n => score(n).slice(0, -1)).join("–");
   return <section className="protocol-scale" aria-labelledby="protocol-scale-title">
     <div className="ps-head">
@@ -229,7 +232,39 @@ export function ProtocolScale({report, view, onModel, protocol, onProtocol}) {
       {series.map(({model}) => <button type="button" key={model} data-model={model}
         aria-pressed={model === view.model} onClick={() => onModel(model)}><Marker model={model}/>{MODELS[model]}</button>)}
     </div>}
+    {series.length>0 && <div className="sc-foot"><span>{scope}</span><LadderDownload {...{series,focused,asPercent,scope,protocol,model:view.model}}/></div>}
     <ProtocolPlot {...{series,model:view.model,onModel,focused,asPercent,protocol,onProtocol}}/>
     {outsideFocus && focused && <p className="ps-outside" role="status">{t("Some values lie outside the focus range.")}</p>}
   </section>;
+}
+
+function LadderDownload({series,model,scope,focused,asPercent,protocol}) {
+  const {t,score,percent,points}=useLanguage();
+  const fmt=asPercent ? percent : score;
+  const [min,max]=focused?focusRange:[0,1];
+  const x=i=>151+189*i, y=n=>36+(max-n)/(max-min)*260;
+  const [a,b]=series.find(row=>row.model===model)?.values || [];
+  const notes=series.map(row=>MODELS[row.model]+"   ·   "+row.values.map((v,i)=>PROTOCOLS[i].key+" "+fmt(v)).join("    /    "));
+  return <ChartExport name="protocols" title={t("Protocol scale")+"  ·  "+t("Patient-level pooled Dice")}
+    scope={[scope,MODELS[model],protocol].filter(Boolean).join(" · ")} notes={notes}>
+    <svg viewBox="0 0 860 356" fontSize="15" fill="var(--ink)">
+      {(focused?focusTicks:fullTicks).map(n=><g key={n}><text x="66" textAnchor="end" y={y(n)+5}>{fmt(n)}</text>
+        <path d={"M80 "+y(n)+"H835"} stroke="var(--line-strong)"/></g>)}
+      {PROTOCOLS.map(({key},i)=><g key={key}>
+        <path d={"M"+x(i)+" 36V296"} stroke={key===protocol?"var(--muted)":"var(--line-strong)"} strokeDasharray="4 5"/>
+        <text x={x(i)} y={330} textAnchor="middle">{key}</text></g>)}
+      {[...series].sort((a,b)=>Number(a.model===model)-Number(b.model===model)).map(row=>
+        <g key={row.model} opacity={row.model===model?1:.94} strokeDasharray={row.model===model?"none":"5 4"}>
+          <svg x={78} y={28} width={756} height={276} viewBox="78 28 756 276" overflow="hidden">
+            <path stroke={modelInk[row.model]} strokeWidth={row.model===model?3:1.6} fill="none"
+              d={row.values.map((v,i)=>Number.isFinite(v)?(Number.isFinite(row.values[i-1])?"L":"M")+x(i)+" "+y(v):"").join(" ")}/>
+          </svg>
+          {row.values.map((v,i)=>Number.isFinite(v)&&v>=min&&v<=max&&
+            <SymbolMark key={i} x={x(i)} y={y(v)} model={row.model} strokeDasharray="none"/>)}
+        </g>)}
+      {[a,b].every(v=>Number.isFinite(v)&&v>=min&&v<=max)&&<g>
+        <path d={"M236 "+y(a)+"h18m-9 0V"+y(b)+"m-9 0h18"} stroke="var(--gap-color)" strokeWidth="2"/>
+        <text x={245} textAnchor="middle" y={Math.min(y(a),y(b))-14}>Δ {points(100*(a-b))}</text></g>}
+    </svg>
+  </ChartExport>;
 }

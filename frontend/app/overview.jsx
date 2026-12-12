@@ -1,7 +1,7 @@
 "use client";
 
 import { Atlas } from "./atlas";
-import { ScanLine, ArrowUpRight, Layers3, Network, GitCompare, BookOpen, Code2, FileDown, Hospital, Images } from "lucide-react";
+import { ChartNoAxesCombined, ScanLine, ArrowUpRight, Layers3, Network, GitCompare, BookOpen, Code2, FileDown, Hospital, Images } from "lucide-react";
 import { PAGES_BASE } from "../lib/publication.mjs";
 import { formatHolm, hasContrastInterval, sourceLabel } from "../lib/overview-data.mjs";
 import { cohortUnits } from "../lib/overview-messages.mjs";
@@ -172,6 +172,7 @@ export function Overview({ report, view, scope, onModel, busy, errorStatus, retr
   const { t } = useLanguage();
   return <article id="overview" className="study-overview">
     <Finding {...{report, view, scope, onModel, busy, errorStatus, retry, apiError, protocol, onProtocol}}/>
+    <a className="sc-launch" href="#charts"><ChartNoAxesCombined size={21}/>{t("Scientific charts")} <ArrowUpRight size={19}/></a>
     <ProtocolStrip view={view} protocol={protocol}/>
     {report?.dataset === "real" && <a className="cohort-link" href="#data">{t("Explore the cohort split")} · {protocol} ↗</a>}
     <section className="lab-read">

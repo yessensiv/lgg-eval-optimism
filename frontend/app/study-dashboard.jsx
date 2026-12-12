@@ -17,7 +17,8 @@ const RationaleSection = dynamic(() => import("./model-sections").then(m => m.Ra
 const CodeExplorer = dynamic(() => import("./code-explorer").then(m => m.CodeExplorer));
 const ReportSection = dynamic(() => import("./report-section").then(m => m.ReportSection));
 const StudyDetails = dynamic(() => import("./study-details"));
-const detailIds = ["workspace", "case-gallery", "fold-viewer", "sites", "methods", "contrasts"];
+const ScientificCharts = dynamic(() => import("./scientific-charts"));
+const detailIds = ["charts", "workspace", "case-gallery", "fold-viewer", "sites", "methods", "contrasts"];
 
 function subscribeHash(update) {
   window.addEventListener("hashchange", update);
@@ -37,6 +38,7 @@ export default function StudyDashboard({ initialResource = null }) {
   const [anchor, query] = hash.slice(1).split("?");
   const section = sectionFromHash(hash);
   const detail = detailIds.includes(anchor);
+  const charts = anchor==="charts" || anchor==="contrasts";
   const live = useStudyArtifact("/study?dataset=" + selection.dataset, selection.dataset, refreshKey,
     fallback || ["sites", "methods"].includes(anchor));
   const apiReport = fallback && live.data?.report;
@@ -67,9 +69,16 @@ export default function StudyDashboard({ initialResource = null }) {
     {section === "evaluation" && !detail &&
       <Overview protocol={protocol} onProtocol={setProtocol} report={report} view={view} scope={scope} onModel={setModel} busy={busy}
         errorStatus={selection.errorStatus} retry={refresh} apiError={fallback && live.error}/>}
-    {(detail || section !== "evaluation") && <div className="lab-path"><a href="#overview">← {t("Overview")}</a><a href={"#"+nextLink[0]}>{t(nextLink[1])} →</a></div>}
-    {detail && <div className="study-chapter" key={anchor}><StudyDetails key={anchor} detail={anchor} report={report}
-      model={view.model || model} onModel={setModel} selection={selection} index={index} live={live} refreshKey={refreshKey}/></div>}
+    {(!charts && (detail || section !== "evaluation")) && <div className="lab-path"><a href="#overview">← {t("Overview")}</a><a href={"#"+nextLink[0]}>{t(nextLink[1])} →</a></div>}
+    {charts && <div className="study-chapter">
+      <ScientificCharts report={report} digest={digest} busy={busy} view={view} model={model} onModel={setModel}
+        offline={!busy && !report && !selection.error && selection.dataset==="real" && selection.source==="auto"}
+        initialPlot={anchor==="contrasts"?"forest":new URLSearchParams(query).get("plot")}
+        protocol={protocol} onProtocol={setProtocol} patient={patient} onPatient={setPatient}
+        fold={folds[protocol] ?? 0} onFold={n=>setFolds(prev=>({...prev,[protocol]:n}))}/>
+    </div>}
+    {detail && !charts && <div className="study-chapter" key={anchor}><StudyDetails key={anchor} detail={anchor} report={report}
+      model={view.model || model} selection={selection} index={index} live={live} refreshKey={refreshKey}/></div>}
     {section !== "evaluation" && <div className="study-chapter" id={section}>
       {section === "data" && <DataSection report={report} index={index} digest={digest} view={view} busy={busy}
         protocol={protocol} onProtocol={setProtocol} onModel={setModel} patient={patient} onPatient={setPatient}
