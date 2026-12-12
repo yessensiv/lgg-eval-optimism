@@ -75,13 +75,13 @@
  .study-chapter :is(.methods,.report-block,.reason-card,.chart-data,.figure-card+.figure-card,.archive-viewer) {margin-top:16px}
  .study-shell .study-chapter .reason-card {border-left:3px solid var(--series)}
  .study-chapter .data-stage {margin-bottom:28px}
- .study-chapter .data-stage figure,.study-chapter .net-figure {border:1px solid var(--edge);border-radius:18px}
+ .study-chapter .data-stage figure {border:1px solid var(--edge);border-radius:18px}
  .study-chapter .figure-choice {margin-bottom:26px;display:inline-flex;gap:6px;padding:5px;border-radius:12px;flex-wrap:wrap}
  .study-chapter .figure-choice button {font:500 14px var(--sans);padding:11px 16px;border-radius:9px}
  .study-chapter .figure-choice button[aria-pressed=true] {background:var(--ink);color:var(--paper)}
  .study-chapter :is(.film,.comparison-image,.report-figure img) {border-radius:10px;overflow:hidden}
- .study-shell .study-chapter :is(.export-actions button,.model-source,.architecture-picker button,.action-link) {border-radius:11px;transition:transform .25s,background .25s}
- .study-shell .study-chapter :is(.export-actions button,.model-source,.architecture-picker button,.action-link):hover {transform:translateY(-2px)}
+ .study-shell .study-chapter :is(.export-actions button,.model-source,.action-link) {border-radius:11px;transition:transform .25s,background .25s}
+ .study-shell .study-chapter :is(.export-actions button,.model-source,.action-link):hover {transform:translateY(-2px)}
  .study-chapter .export-actions {top:98px}
  .study-chapter .comparison-title {flex-wrap:wrap;gap:10px}
  .study-chapter .comparison-grid .comparison-card {padding:16px}
@@ -160,8 +160,6 @@
 .lab-mini-bars span {height:5px;border-radius:3px;background:var(--edge);overflow:hidden}
 .lab-mini-bars i {height:100%;display:block;background:var(--series);border-radius:inherit;transform-origin:left;animation:fill-score .62s var(--ease-enter) both}
 @keyframes fill-score {from{transform:scaleX(0)}}
-.study-chapter .net-scene line {animation:trace-skip .9s var(--ease-enter) .3s backwards}
-@keyframes trace-skip {from{opacity:0;stroke-dashoffset:34}}
 .lab-recover {display:block;margin:15px 0 0;color:var(--blue);font-weight:500}
 .study-chapter .comparison-title details {font:400 13px var(--sans);color:var(--muted)}
 .study-chapter .comparison-title summary {cursor:pointer}

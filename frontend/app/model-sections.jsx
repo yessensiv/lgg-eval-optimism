@@ -1,39 +1,13 @@
-import { useState } from "react";
-import { ArrowDownUp, ArrowUpRight, Binary, GitBranch } from "lucide-react";
-import { ARCHITECTURES, baseWidth, encoderInitialization, parameterCount } from "../lib/architecture.mjs";
+import { ArchitecturePlayer } from "./architecture-player";
+import { scopeLabel, trace } from "../lib/architecture-trace.mjs";
+import { ArrowDownUp, GitBranch } from "lucide-react";
+import { ARCHITECTURES, encoderInitialization } from "../lib/architecture.mjs";
 import { overviewData, seedScope, sourceLabel } from "../lib/overview-data.mjs";
 import { MODELS, PROTOCOLS } from "../lib/study.mjs";
 import { SERIES } from "../lib/visuals.mjs";
 import { useLanguage } from "./language";
 import { SectionHeading } from "./section-ui";
 import { ModelLabel } from "./study-ui";
-
-function NetworkDiagram({ model }) {
-  const { t } = useLanguage();
-  const residual = model === "resnet_unet", gated = model === "attention_unet";
-  const depth = residual ? 5 : 4;
-  const scale = (i) => Math.min(i, 2*depth - i);
-  const x = (i) => 16 + i * 260 / (2*depth);
-  const y = (i) => 27 + 63 * scale(i) / depth;
-  const levels = Array.from({length:2*depth+1}, (_,i)=>i);
-  return <div className="net-figure" role="img" aria-label={t(ARCHITECTURES[model].skip)}>
-    <div className="net-legend"><span>{t("Encoder")}</span><span>{t("Decoder")}</span></div>
-    <div className="net-scene">
-      <svg viewBox="0 0 292 108" fill="none" aria-hidden="true">
-        <polyline points={levels.map(i=>x(i)+","+y(i)).join(" ")} stroke="var(--series)" strokeWidth="1"/>
-        {levels.slice(0,depth).map(i=><g key={i}>
-          <line x1={x(i)} y1={y(i)} x2={x(2*depth-i)} y2={y(i)} stroke="currentColor" opacity=".45" strokeDasharray="2 3"/>
-          {gated && <path transform={"translate("+(x(2*depth-i)-15)+" "+y(i)+")"} d="M0 -3 3 0 0 3 -3 0Z" fill="var(--series)"/>}
-          {residual && i>0 && <path transform={"translate("+x(i)+" "+y(i)+")"} d="M-10 -6v-12h20v12" stroke="var(--series)"/>}
-        </g>)}
-      </svg>
-      {levels.map(i=><div className="net-stack" key={i} style={{left:x(i)/292*100+"%",top:y(i)/108*100+"%",
-        "--size":12-scale(i)*1.38+"%","--delay":i*.045+"s"}}>
-        {[0,1,2].map(j=><i key={j} style={{transform:"translateZ("+j*4+"px)"}}/>)}
-      </div>)}
-    </div>
-  </div>;
-}
 
 function ContrastBadge({ report, model, source }) {
   const { t, points } = useLanguage();
@@ -46,30 +20,21 @@ function ContrastBadge({ report, model, source }) {
   </div>;
 }
 
-export function ArchitectureSection({ report, digest }) {
+export function ArchitectureSection({ digest }) {
   const { t, integer } = useLanguage();
-  const width = baseWidth(report);
-  const all = Object.entries(ARCHITECTURES);
-  const [chosen,choose]=useState("unet");
-  return <section><SectionHeading title="Model Architectures" description="Three-channel MRI input, a shared decoder design and one output logit per pixel."/>
-    <div className="architecture-picker" role="group" aria-label={t("Model")}>
-      {all.map(([id])=><button key={id} aria-pressed={id===chosen} onClick={()=>choose(id)}><ModelLabel name={id}/></button>)}
-    </div>
-    {all.filter(([id])=>id===chosen).map(([model,s])=><article className="architecture-lab" key={model} style={{"--series":SERIES[model]}}>
-      <NetworkDiagram model={model}/>
-      <div className="model-card-body"><h2>{t(s.skip)}</h2><p>{t(s.bias)}</p>
-        <div className="parameter-readout"><span><Binary size={14}/> {t("Trainable parameters")}</span><strong>{integer.format(parameterCount(model,width))}</strong></div>
-      <a className="model-source" href={"#code?file=ml/models/"+model+".py"}>{model}.py <ArrowUpRight size={14}/></a></div>
-    </article>)}
+  const all=Object.entries(ARCHITECTURES);
+  return <section className="at-section">
+    <SectionHeading title="Model Architectures"/>
+    <ArchitecturePlayer digest={digest}/>
     <section className="figure-card editorial-card architecture-table"><h2>{t("Architecture comparison")}</h2>
-      <p className="table-footnote">{t("Decoder base width")} <code>{width}</code> · {t(report?.config?.training?.base_channels ? "Report configuration" : "Implementation default")}</p>
+      <p className="table-footnote">{t("Saved architecture trace")} · {scopeLabel(trace.models.unet,t)}</p>
       <div className="table-scroll"><table><thead><tr><th>{t("Design choice")}</th>{all.map(([m])=><th key={m}><ModelLabel name={m}/></th>)}</tr></thead>
         <tbody>{[["Encoder","encoder"],["Decoder","decoder"],["Skip connections","skip"],["Inductive bias","bias"]].map(([label,key])=><tr key={key}>
           <th scope="row">{t(label)}</th>{all.map(([m,s])=><td key={m}>{t(s[key])}</td>)}</tr>)}
           <tr><th scope="row">{t("Encoder channels")}</th>{all.map(([m])=><td key={m}>
-            {m==="resnet_unet" ? "64 → 128 → 256 → 512" : [1,2,4,8,16].map(k=>k*width).join(" → ")}</td>)}</tr>
+            {trace.models[m].stages.filter(s=>["encoder","bottleneck"].includes(s.role)).map(s=>s.output[0]).join(" → ")}</td>)}</tr>
           <tr><th scope="row">{t("Initialization")}</th>{all.map(([m])=><td key={m}>{t(encoderInitialization(m,digest))}</td>)}</tr>
-          <tr><th scope="row">{t("Trainable parameters")}</th>{all.map(([m])=><td key={m}>{integer.format(parameterCount(m,width))}</td>)}</tr>
+          <tr><th scope="row">{t("Trainable parameters")}</th>{all.map(([m])=><td key={m}>{integer.format(trace.models[m].trainable)}</td>)}</tr>
         </tbody></table></div>
       {encoderInitialization("resnet_unet",digest) === "Pretrained ImageNet encoder used" &&
         <p className="table-footnote">{t("ResNet34 U-Net changes both the architecture and ImageNet pretraining. Their individual effects cannot be separated.")}</p>}

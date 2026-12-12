@@ -1,3 +1,4 @@
+import { architectureMessages } from "./architecture-messages.mjs";
 import { cohortMessages } from "./cohort-messages.mjs";
 import { labMessages } from "./lab-messages.mjs";
 import { sectionMessages } from "./section-messages.mjs";
@@ -11,6 +12,7 @@ import { scienceMessages } from "./science-messages.mjs";
 import { presentationMessages } from "./presentation-messages.mjs";
 import { workstationMessages } from "./workstation-messages.mjs";
 export const messages = [
+  ...architectureMessages,
   ...presentationMessages,
   ...workstationMessages,
   ...scienceMessages,

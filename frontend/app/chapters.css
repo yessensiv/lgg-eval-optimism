@@ -6,8 +6,8 @@
 .study-chapter .section-heading h1 {font:500 clamp(36px,4.45vw,74px)/1.04 var(--sans);letter-spacing:-.053em;max-width:25ch;text-wrap:balance}
 .study-chapter .section-heading p {font-size:clamp(16px,1.3vw,21px);line-height:1.5;max-width:62ch;text-wrap:pretty;margin:18px 0 0}
 .study-chapter :is(.chart-heading,.editorial-card,.reason-card,.report-block,.model-card-body) h2 {font:500 clamp(23px,2.1vw,34px)/1.16 var(--sans);letter-spacing:-.038em}
-.study-chapter .section-heading a,.study-chapter .export-actions button,.architecture-picker button {border:1px solid var(--edge);color:var(--ink);background:none;border-radius:32px;font:500 14px var(--sans);padding:13px 20px;transition:background .2s}
-.study-chapter :is(.export-actions button,.section-heading a,.model-source,.architecture-picker button):hover {background:var(--raised)}
+.study-chapter .section-heading a,.study-chapter .export-actions button {border:1px solid var(--edge);color:var(--ink);background:none;border-radius:32px;font:500 14px var(--sans);padding:13px 20px;transition:background .2s}
+.study-chapter :is(.export-actions button,.section-heading a,.model-source):hover {background:var(--raised)}
 .study-chapter .chart-tip {color:var(--ink);background:var(--raised);border:1px solid var(--edge)}
 .study-chapter .chart-tip :is(td,th,span) {color:inherit}
 .study-chapter .model-label {font:500 14px var(--sans);gap:10px}
@@ -38,21 +38,6 @@
 .study-chapter .mix-legend button:is(:hover,:focus-visible,[aria-pressed=true]) small {color:inherit}
 .study-chapter .split-grid article {padding:20px;border:0;border-radius:12px}
 .study-chapter .pipeline-symbol {border-radius:50%}
-.architecture-picker {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.architecture-picker button[aria-pressed=true] {background:var(--raised);border-color:var(--line-strong)}
-.architecture-lab {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:5%;margin:25px 0 52px;align-items:center;animation:arrive .6s var(--ease-enter)}
-.architecture-lab .model-card-body {padding:0}
-.architecture-lab .model-card-body p {margin:12px 0 22px}
-.architecture-lab .model-source {padding:17px 0;margin-top:26px}
-.architecture-lab .parameter-readout strong {font-size:clamp(28px,3vw,48px);font-weight:400}
-.net-figure {padding:22px 5% 42px;border-radius:16px;perspective:1650px;background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--series) 9%,transparent),transparent 80%),var(--surface)}
-.net-legend {display:flex;justify-content:space-between;color:var(--muted);font:400 12px var(--mono)}
-.net-scene {margin:6% auto 0;position:relative;aspect-ratio:292/108;transform-style:preserve-3d;transform:rotateX(14deg) rotateY(-7deg);transition:transform .8s var(--ease-enter)}
-.net-figure:hover .net-scene {transform:rotateX(-9deg) rotateY(9deg)}
-.net-scene svg {position:absolute;inset:0;width:100%;height:100%}
-.net-stack {position:absolute;width:var(--size);aspect-ratio:1;transform:translate(-50%,-50%) rotateY(-54deg) rotateX(12deg);transform-style:preserve-3d;animation:assemble .85s var(--delay) var(--ease-enter) backwards}
-.net-stack i {position:absolute;inset:0;border:1px solid var(--series);background:linear-gradient(110deg,color-mix(in srgb,var(--series) 75%,transparent),color-mix(in srgb,var(--series) 12%,var(--paper)))}
-@keyframes assemble {from {opacity:0;transform:translate(-50%,-70%) translateZ(80px) rotateY(-90deg)}}
 .study-chapter .rationale-grid {display:block}
 .study-chapter .reason-card {display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:12px 5%;align-items:start;padding-block:42px}
 .study-chapter .reason-card h2 {grid-column:1;margin:0}
@@ -87,18 +72,15 @@
  .study-chapter .report-paper>header h2 {font-size:clamp(24px,2.2vw,34px);font-weight:500}
 }
 @media(max-width:900px) {
- .study-chapter .eda-grid,.architecture-lab,.data-stage,.study-chapter .reason-card,.study-chapter .print-report {display:block}
+ .study-chapter .eda-grid,.data-stage,.study-chapter .reason-card,.study-chapter .print-report {display:block}
  .data-stage figure {height:310px}
- .architecture-lab .model-card-body {padding:25px 0 0}
  .study-chapter .reason-card h2 {margin:14px 0}
  .study-chapter .reason-result {margin-top:22px}
  .print-report .export-actions {display:flex;position:static;margin-bottom:25px;flex-wrap:wrap}
  .study-chapter .export-actions button {padding:10px 13px;font-size:12px}
  .study-chapter .model-label {font-size:12px}
- .architecture-picker button {padding:9px 12px}
  .study-chapter .section-heading h1 {overflow-wrap:anywhere}
  .study-chapter .table-scroll :is(th,td) {font-size:12px}
- .net-figure {margin-top:12px}
  .study-chapter .section-heading {margin-bottom:26px}
  .study-chapter .section-heading p {font-size:16px}
  .study-chapter .source-code {font-size:12px}
