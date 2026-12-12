@@ -114,7 +114,7 @@ export function nearestChartModel(series, {x,y,width,height,min,max}, tolerance)
   return nearest;
 }
 
-function ProtocolPlot({series, model, onModel, focused, asPercent}) {
+function ProtocolPlot({series, model, onModel, focused, asPercent, protocol, onProtocol}) {
   const { t, score, percent } = useLanguage();
   const [pointer, setPointer] = useState(null);
   const [keyboard, setKeyboard] = useState(null);
@@ -154,6 +154,8 @@ function ProtocolPlot({series, model, onModel, focused, asPercent}) {
       width:bounds.width, height:bounds.height, min, max,
     }, event.nativeEvent.pointerType === "touch" ? 16 : 8);
     if (match) onModel(match);
+    const column = Math.floor(PROTOCOLS.length * (event.clientX - bounds.left) / bounds.width);
+    if (PROTOCOLS[column]) onProtocol?.(PROTOCOLS[column].key);
   }
   function inspectKey(event, i) {
     const last = PROTOCOLS.length - 1;
@@ -172,7 +174,7 @@ function ProtocolPlot({series, model, onModel, focused, asPercent}) {
       </div>
       <div className="ps-field" onPointerMove={pointToColumn} onPointerDown={pointToColumn} onClick={selectLine}>
         {(focused ? focusTicks : fullTicks).map(n => <i aria-hidden="true" className="ps-rule-y" key={n} style={{top:y(n) + "%"}}/>)}
-        {PROTOCOLS.map(({key}, i) => <i aria-hidden="true" className="ps-rule-x" key={key} style={{left:columnX(i) + "%"}}/>)}
+        {PROTOCOLS.map(({key}, i) => <i aria-hidden="true" className="ps-rule-x" key={key} data-current={protocol===key} style={{left:columnX(i) + "%"}}/>)}
         {ordered.map(row => <Series key={row.model} series={row} selected={row === selected}
           neighbors={series} {...{y,min,max,format}}/>)}
         {selected && <GapBracket values={selected.values} {...{min,max,y}}/>}
@@ -193,14 +195,14 @@ function ProtocolPlot({series, model, onModel, focused, asPercent}) {
         aria-label={key + " · " + t(label)} title={t(detail)}
         aria-describedby={active === i && series.length > 0 ? tooltipId : undefined} data-inspected={active === i}
         onPointerEnter={() => setPointer(i)} onFocus={() => { setPointer(null); setKeyboard(i); }}
-        onClick={() => setKeyboard(i)} onBlur={() => setKeyboard(null)} onKeyDown={event => inspectKey(event, i)}>
+        aria-pressed={protocol===key} onClick={() => {setKeyboard(i); onProtocol?.(key);}} onBlur={() => setKeyboard(null)} onKeyDown={event => inspectKey(event, i)}>
         {key}
       </button>)}
     </div>
   </div>;
 }
 
-export function ProtocolScale({report, view, onModel}) {
+export function ProtocolScale({report, view, onModel, protocol, onProtocol}) {
   const { t, score } = useLanguage();
   const [focused, setFocused] = useState(false);
   const [asPercent, setPercent] = useState(false);
@@ -227,7 +229,7 @@ export function ProtocolScale({report, view, onModel}) {
       {series.map(({model}) => <button type="button" key={model} data-model={model}
         aria-pressed={model === view.model} onClick={() => onModel(model)}><Marker model={model}/>{MODELS[model]}</button>)}
     </div>}
-    <ProtocolPlot {...{series,model:view.model,onModel,focused,asPercent}}/>
+    <ProtocolPlot {...{series,model:view.model,onModel,focused,asPercent,protocol,onProtocol}}/>
     {outsideFocus && focused && <p className="ps-outside" role="status">{t("Some values lie outside the focus range.")}</p>}
   </section>;
 }

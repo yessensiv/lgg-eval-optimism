@@ -63,7 +63,7 @@ function Interval({ contrast }) {
   </div>;
 }
 
-function Finding({ report, view, scope, busy, retry, apiError, onModel, errorStatus }) {
+function Finding({ report, view, scope, busy, retry, apiError, onModel, errorStatus, protocol, onProtocol }) {
   const { t, language, points, integer, diagnostic, percent } = useLanguage();
   const c = view.contrast;
   const holm = formatHolm(c?.pHolm, language);
@@ -127,13 +127,13 @@ function Finding({ report, view, scope, busy, retry, apiError, onModel, errorSta
         </div>}
         {hasEstimate && <a className="ov-more" href="#contrasts">{t("See paired comparisons")} <span aria-hidden="true">↗</span></a>}
       </section>
-      <ProtocolScale report={report} view={view} onModel={onModel}/>
+      <ProtocolScale report={report} view={view} onModel={onModel} protocol={protocol} onProtocol={onProtocol}/>
       </div>
     </div>
   </>;
 }
 
-function ProtocolStrip({ view }) {
+function ProtocolStrip({ view, protocol }) {
   const { t, score, points } = useLanguage();
   const baseline = view.staircase.find(r => r.protocol === "B")?.dice;
   return <section className="ov-strip" aria-labelledby="ov-strip-title">
@@ -144,7 +144,7 @@ function ProtocolStrip({ view }) {
       {PROTOCOLS.map(({key, label}, i) => {
         const value = view.staircase[i]?.dice;
         const delta = Number.isFinite(baseline) && Number.isFinite(value) ? 100 * (value - baseline) : null;
-        return <div className="ov-cell" key={key}>
+        return <div className="ov-cell" key={key} data-current={protocol===key}>
           <dt><b>{key}</b><span>{t(label)}</span><ProtocolGlyph protocol={key}/></dt>
           <dd><strong>{score(value)}</strong>
             {Number.isFinite(delta) && <small data-gap={key === "A" && delta !== 0}>
@@ -168,11 +168,12 @@ const related = [
   ["report","Report & Export","Download tables or save the report as a PDF.",FileDown],
 ];
 
-export function Overview({ report, view, scope, onModel, busy, errorStatus, retry, apiError }) {
+export function Overview({ report, view, scope, onModel, busy, errorStatus, retry, apiError, protocol, onProtocol }) {
   const { t } = useLanguage();
   return <article id="overview" className="study-overview">
-    <Finding {...{report, view, scope, onModel, busy, errorStatus, retry, apiError}}/>
-    <ProtocolStrip view={view}/>
+    <Finding {...{report, view, scope, onModel, busy, errorStatus, retry, apiError, protocol, onProtocol}}/>
+    <ProtocolStrip view={view} protocol={protocol}/>
+    {report?.dataset === "real" && <a className="cohort-link" href="#data">{t("Explore the cohort split")} · {protocol} ↗</a>}
     <section className="lab-read">
       <h2>{t("How to read the results")}</h2>
       <div>

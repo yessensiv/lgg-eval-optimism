@@ -1,3 +1,4 @@
+import { cohortMessages } from "./cohort-messages.mjs";
 import { labMessages } from "./lab-messages.mjs";
 import { sectionMessages } from "./section-messages.mjs";
 import { visualMessages } from "./visual-messages.mjs";
@@ -7,6 +8,7 @@ import { scaleMessages } from "./scale-messages.mjs";
 
 // Each entry contains the English source, Kazakh, and Russian, in that order.
 export const messages = [
+  ...cohortMessages,
   ...overviewMessages,
   ["equivalence verified byte-for-byte on fold 0 only; remaining folds covered by extrapolation", "Байт бойынша сәйкестік тек 0-фолдта тексерілді. Қалған фолдтар үшін қорытынды экстраполяцияға негізделген.", "Побайтовое совпадение проверили только на фолде 0. На остальные фолды вывод распространили экстраполяцией."],
   ["Validation threshold {threshold}", "Валидацияда таңдалған шек {threshold}", "Валидационный порог {threshold}"],

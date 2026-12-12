@@ -27,6 +27,9 @@ function subscribeHash(update) {
 export default function StudyDashboard({ initialResource = null }) {
   const { t } = useLanguage();
   const [refreshKey, setRefreshKey] = useState(0);
+  const [protocol, setProtocol] = useState("A");
+  const [folds, setFolds] = useState({});
+  const [patient, setPatient] = useState(null);
   const [model, setModel] = useState("unet");
   const selection = useReportSelection(refreshKey, initialResource);
   const fallback = selection.source === "auto" && !selection.report && !selection.loading && !selection.error;
@@ -41,6 +44,7 @@ export default function StudyDashboard({ initialResource = null }) {
   const index = report?.index || (fallback ? live.data?.index : null);
   const hasUploadedTables = selection.source === "uploaded" && Object.keys(selection.upload?.tables || {}).length > 0;
   const source = hasUploadedTables ? "uploaded" : selection.bundle?.source || (apiReport ? "api" : selection.activeSource);
+  const digest = hasUploadedTables ? selection.upload.digest : selection.bundle?.digest;
   const view = overviewData(report, source, model, { error: selection.error });
   const scope = seedScope(view.seeds, t);
   const busy = Boolean(selection.loading || (fallback && live.loading));
@@ -61,14 +65,16 @@ export default function StudyDashboard({ initialResource = null }) {
   return <IndexShell workspace={anchor === "workspace"} section={section} selection={selection} scopeLabel={railScope}
     refresh={refresh} apiFallback={Boolean(apiReport)} busy={busy}>
     {section === "evaluation" && !detail &&
-      <Overview report={report} view={view} scope={scope} onModel={setModel} busy={busy}
+      <Overview protocol={protocol} onProtocol={setProtocol} report={report} view={view} scope={scope} onModel={setModel} busy={busy}
         errorStatus={selection.errorStatus} retry={refresh} apiError={fallback && live.error}/>}
     {(detail || section !== "evaluation") && <div className="lab-path"><a href="#overview">← {t("Overview")}</a><a href={"#"+nextLink[0]}>{t(nextLink[1])} →</a></div>}
     {detail && <div className="study-chapter" key={anchor}><StudyDetails key={anchor} detail={anchor} report={report}
       model={view.model || model} onModel={setModel} selection={selection} index={index} live={live} refreshKey={refreshKey}/></div>}
     {section !== "evaluation" && <div className="study-chapter" id={section}>
-      {section === "data" && <DataSection report={report} index={index}/>}
-      {section === "architectures" && <ArchitectureSection report={report} digest={hasUploadedTables ? selection.upload.digest : selection.bundle?.digest}/>}
+      {section === "data" && <DataSection report={report} index={index} digest={digest} view={view} busy={busy}
+        protocol={protocol} onProtocol={setProtocol} onModel={setModel} patient={patient} onPatient={setPatient}
+        fold={folds[protocol] ?? 0} onFold={n=>setFolds(prev=>({...prev,[protocol]:n}))}/>}
+      {section === "architectures" && <ArchitectureSection report={report} digest={digest}/>}
       {section === "rationale" && <RationaleSection report={report} source={source}/>}
       {section === "report" && <ReportSection report={report} source={source}/>}
       {section === "code" && <CodeExplorer file={file} onFile={next => {window.location.hash = "code?file=" + next;}}/>}

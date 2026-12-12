@@ -52,10 +52,9 @@
 .pipeline-list li::before { content:""; position:absolute; top:.4em; left:-4px; width:7px; height:7px; border-radius:50%; background:var(--accent); }
 .pipeline-list p,.split-grid p,.model-grid p { font-size:13px; color:var(--secondary); }
 .pipeline-list h3 code { margin-left:8px; font:12px var(--mono); }.source-link { display:inline-block; font:12px var(--mono); margin-top:10px; }
-.diagram-legend { display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:12px; }
 .split-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:23px 0 8px; }
 .split-grid article { padding:10px 12px; border-inline-start:1px solid var(--line); }
-.split-graphic,.network-diagram { width:100%; height:auto; }.split-graphic { margin:12px 0; }
+.network-diagram { width:100%; height:auto; }
 .network-diagram { background:#f3f7f5; border-block:1px solid var(--line); margin:18px 0; padding:7px 0; }
 .parameter-readout { display:grid; gap:3px; margin:18px 0 6px; }.parameter-readout strong { font-size:28px; }
 .rationale-list { display:grid; gap:14px; }.rationale-card { display:grid; grid-template-columns:1fr minmax(220px,30%); gap:30px; }

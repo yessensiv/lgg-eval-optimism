@@ -1,8 +1,8 @@
 import { AxialView } from "./atlas";
 import { ArrowUpRight, Blend, Expand, FlipHorizontal2, Layers3 } from "lucide-react";
-import { SiteDistribution, SliceMix } from "./cohort-charts";
+import { EdaCharts } from "./cohort-charts";
 import { useLanguage } from "./language";
-import { SectionHeading } from "./section-ui";
+import { CohortExperiment } from "./cohort-stage";
 import { ProtocolLabel } from "./study-ui";
 
 const splitRules = [
@@ -11,20 +11,7 @@ const splitRules = [
   ["B_matched", "Size-matched patients", "Patients are shuffled to match training, validation and test counts in each C fold. TSS codes can overlap."],
   ["C", "Hold out one TSS", "All patients with one TSS code form the test set. Training and validation use other TSS codes."],
 ];
-const assignments = {
-  A: [[0,1,2],[2,0,0],[0,2,1]], B: [[0,0,0],[1,1,1],[2,2,2]],
-  B_matched: [[0,2,1],[2,0,0],[1,0,2]], C: [[0,0,0],[0,1,1],[2,2,2]],
-};
-const roles = ["train", "val", "test"];
-function SplitGraphic({ protocol }) {
-  return <div className="split-graphic" aria-hidden="true">
-    {assignments[protocol].map((group, i) => <span key={i}>
-      {group.map((role, j) => <i key={j} className={roles[role]}/>)}
-    </span>)}
-  </div>;
-}
-
-export function DataSection({ report, index }) {
+export function DataSection({ report, index, ...experiment }) {
   const { t } = useLanguage();
   const stages = [Layers3, Expand, FlipHorizontal2, Blend];
   const size = report?.config?.image_size;
@@ -36,9 +23,12 @@ export function DataSection({ report, index }) {
     ["Normalize", norm === "per_patient" ? "Per-channel z-scores use brain pixels from that patient within the same split role. Background stays zero." :
       norm === "per_slice" ? "Per-channel z-scores use nonzero brain pixels in each slice. Background stays zero." : "Brain pixels are standardized per channel according to the recorded normalization mode."],
   ];
-  return <section><div className="data-stage"><SectionHeading title="Data Prep & EDA" description="Cohort composition, image preparation and the units held out during evaluation."/>
+  return <section>
+    <CohortExperiment report={report} {...experiment}/>
+    <div className="data-stage"><header className="section-heading"><div><h2>{t("Data Prep & EDA")}</h2>
+      <p>{t("Cohort composition, image preparation and the units held out during evaluation.")}</p></div></header>
     <figure aria-label={t("Saved MRI slices from the TCGA–LGG study")}><AxialView/><figcaption><code>TCGA_HT_7881</code> · {t("Slice number from index.csv (1-based, sorted by slice).")}</figcaption></figure></div>
-    <div className="eda-grid"><SiteDistribution index={index}/><SliceMix index={index}/></div>
+    <EdaCharts index={index}/>
     <section className="figure-card editorial-card pipeline-card"><header className="panel-cap"><h2>{t("Preprocessing pipeline")}</h2>
       <a href="#code?file=ml/dataset.py" className="source-link">ml/dataset.py <ArrowUpRight size={14}/></a></header>
       <ol className="pipeline-steps">{pipeline.map(([label,detail],i)=>{
@@ -48,9 +38,7 @@ export function DataSection({ report, index }) {
       })}</ol>
     </section>
     <section className="figure-card editorial-card"><h2>{t("Splitting protocols")}</h2>
-      <p className="diagram-legend">{t("Schematic split assignments")} <span><i className="train"/>{t("Training")}</span> <span><i className="val"/>{t("Validation")}</span> <span><i className="test"/>{t("Test")}</span></p>
-      <div className="split-grid">{splitRules.map(([p,title,detail])=><article key={p}><ProtocolLabel name={p}/><SplitGraphic protocol={p}/>
-        <small>{t(p==="A" || p==="B" ? "Boxes group slices by patient." : "Boxes group patients by TSS.")}</small>
+      <div className="split-grid">{splitRules.map(([p,title,detail])=><article key={p}><ProtocolLabel name={p}/>
         <h3>{t(title)}</h3><p>{t(detail)}</p></article>)}</div><a className="source-link" href="#code?file=ml/splits.py">ml/splits.py ↗</a>
     </section></section>;
 }

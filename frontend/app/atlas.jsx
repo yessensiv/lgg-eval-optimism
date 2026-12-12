@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { PAGES_BASE } from "../lib/publication.mjs";
 import { useLanguage } from "./language";
 import { unpackSurface } from "./volume.mjs";
-import { renderer } from "./brain-renderer.mjs";
 
 const base = PAGES_BASE + "/atlas/";
 const initial = () => ({yaw:-.48,pitch:.49});
@@ -77,7 +76,9 @@ export function Atlas() {
     observer.observe(canvas);
     document.addEventListener("visibilitychange",refresh);
     async function mount(){
-      const response=await fetch(base+"brain.bin",{signal:abort.signal});
+      const [response, { renderer }] = await Promise.all([
+        fetch(base+"brain.bin",{signal:abort.signal}), import("./brain-renderer.mjs"),
+      ]);
       if (!response.ok) throw Error("Surface unavailable");
       const bytes=new Uint8Array(await response.arrayBuffer());
       if(abort.signal.aborted) return;
