@@ -6,10 +6,12 @@ import { IS_PUBLICATION } from "../lib/publication.mjs";
 import { SectionHeading } from "./section-ui";
 import { useLanguage } from "./language";
 import { SitePanel, ShortcutPanel, Provenance } from "./cohort-panels";
-import { Staircase } from "./staircase";
+import dynamic from "next/dynamic";
 import { FoldViewer } from "./fold-viewer";
 import { ReportFigure } from "./report-source";
 import UploadWorkspace from "./upload-workspace";
+
+const Staircase = dynamic(() => import("./staircase").then(m => m.Staircase));
 
 function Workspace({ refreshKey }) {
   const [attempt, retry] = useState(0);

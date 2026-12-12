@@ -1,7 +1,8 @@
 "use client";
 
-import { validSeed } from "../lib/overview-data.mjs";
-import { useRef, useState } from "react";
+import { archiveState } from "../lib/error-pixels.mjs";
+import { sourceLabel, validSeed } from "../lib/overview-data.mjs";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Maximize2, Minimize2, ChevronsLeftRight, ImageUp, ScanLine } from "lucide-react";
 import { IS_PUBLICATION, PAGES_BASE } from "../lib/publication.mjs";
 import { REPOSITORY } from "../lib/source-catalog.mjs";
@@ -10,6 +11,8 @@ import { useLanguage } from "./language";
 import { ModelLabel, useDashboardRecords } from "./study-ui";
 import { checkpointSites } from "../lib/predictions.mjs";
 import { MODELS } from "../lib/study.mjs";
+
+const ErrorAnalysis = lazy(()=>import("./error-analysis"));
 
 function archiveFile(name) {
   return PAGES_BASE + "/atlas/" + name;
@@ -37,10 +40,10 @@ export function Examples({ sample, onSample, model, onModel, served }) {
         </button>)}
     </div>
     <div className="lab-sample-context" aria-live="polite">
-      <p>{t("Protocol")} {sample.protocol} · {validSeed(sample.seed) ? t("seed {seed} · fold {fold}", sample) : t("Fold {fold}", sample)}</p>
+      <p>{t("Saved examples")} · {sourceLabel(archiveState,t)} · {t("Protocol")} {sample.protocol} · {validSeed(sample.seed) ? t("seed {seed} · fold {fold}", sample) : t("Fold {fold}", sample)}</p>
       <p><code>{sample.patient}</code> · {t("Slice {number}",{number:sample.slice})}</p>
       <p>{t("Tissue source site (TSS) {site} was held out for this fold.", sample)}</p>
-      <p>{t("Example selection is not random.")}</p>
+      <p><b>{t("Example selection is not random.")}</b> {t("In each fold, the first test slice with a nonempty reference mask and the first with an empty reference mask are saved in test-loader order.")} {t("This gallery shows the slices with nonempty references.")}</p>
       <p className="lab-training" data-seen={trained}>
         {MODELS[model]} · {t("Checkpoint for uploads")}<br/>
         {trained === null ? t("Training sites: not recorded") : trained
@@ -71,44 +74,50 @@ export function UploadAvailability({health,retry}) {
 const modes = { wipe:"Compare", original:"Original", overlay:"Overlay", mask:"Mask", reference:"Reference" };
 
 export function SliceViewer({ sample, file, model, images, result, original, view, onView,
-  opacity, onOpacity, pending, onPreviewError, onPick, viewerRef, children }) {
+  opacity, onOpacity, pending, onPreviewError, onPick, viewerRef }) {
   const { t, percent } = useLanguage();
   const [split, move] = useState(30);
+  const [settings,setSettings] = useState({layers:{outline:true,tp:true,fp:true,fn:true},opacity:85,second:""});
   const [expanded, expand] = useState(false);
   const [failed, setFailed] = useState("");
   const pane = useRef(null);
   const saved = sample?.models[model];
   const hasMask = Boolean(saved || result);
+  if (!sample) view = result ? "mask" : "original";
   const image = sample ? archiveFile(sample.original) : original;
   const mask = saved ? archiveFile(saved.mask) : images?.mask;
   const reference = sample && archiveFile(sample.reference);
+  const errors = Boolean(saved && view==="errors");
   const wipe = view==="wipe";
   const showPrediction = wipe || view==="overlay";
   const empty = saved?.empty || result?.analytics.area_px===0;
   const identity = sample?.original + model;
   const showReference = sample && (view==="reference" || view==="overlay");
   const frame = <>
-    <div className="lab-tools" ref={viewerRef} tabIndex={-1}>
+    <div className="lab-tools" data-saved={Boolean(saved)} ref={viewerRef} tabIndex={-1}>
       <div role="group" aria-label={t("View")}>
-        {hasMask ? Object.entries(modes).filter(([key])=>sample || key!=="reference").map(([key,label])=>
+        {saved ? Object.entries(modes).map(([key,label])=>
           <button type="button" key={key} aria-pressed={key===view} onClick={()=>onView(key)}>{t(label)}</button>) :
-          <span>{t(file ? "Uploaded MRI slice" : "Slice input")}</span>}
-        {result && <button type="button" aria-pressed={view==="compare"} onClick={()=>onView("compare")}>{t("All views")}</button>}
+          <span>{t(result ? "Model mask" : file ? "Uploaded MRI slice" : "Slice input")}</span>}
+        <button type="button" className="ea-tab" disabled={!saved} aria-pressed={errors}
+          aria-describedby={!saved?"ea-upload-note":undefined} onClick={()=>{onView("errors"); if (!expanded) requestAnimationFrame(()=>viewerRef?.current?.scrollIntoView({block:"start",behavior:"instant"}));}}>{t("Error analysis")}</button>
       </div>
       {image && <button type="button" className="lab-expand" aria-label={t(expanded?"Collapse viewer":"Expand viewer")}
         onClick={()=>{if(expanded) pane.current.close();else{pane.current.showModal();expand(true);}}}>
         {expanded ? <Minimize2 size={17}/> : <Maximize2 size={17}/>}
       </button>}
     </div>
-    {view==="compare" && result ? children : <div className="lab-screen" data-model={model} data-busy={pending}>
+    {errors ? <Suspense fallback={<p className="ea-status" role="status">{t("Checking saved masks…")}</p>}>
+      <ErrorAnalysis sample={sample} model={model} settings={settings} setSettings={setSettings}/>
+    </Suspense> : <div className="lab-screen" data-model={model} data-busy={pending}>
       <div className="lab-grid" aria-hidden="true"/>
       {image && failed!==identity ? <div className="lab-film" style={{"--cut":split+"%"}}>
         <img className="lab-mri" key={image} src={view==="mask"?mask:image} draggable={false}
           alt={t(view==="mask" ? "Model mask" : sample ? "Original FLAIR" : "Uploaded MRI slice")}
           onError={()=>sample?setFailed(identity):onPreviewError()}/>
         {showPrediction && hasMask && <div className="lab-layer" style={{clipPath:wipe?"inset(0 0 0 var(--cut))":"none",opacity:opacity/100}}>
-          {saved ? <div className="lab-ink" key={identity} role="img" aria-label={t("Model mask")}
-            style={{maskImage:"url("+mask+")"}}/> : <img src={images.overlay} alt={t("Predicted contour")}/>}
+          <div className="lab-ink" key={identity} role="img" aria-label={t("Model mask")}
+            style={{maskImage:"url("+mask+")"}}/>
         </div>}
         {showReference && <div className="lab-boundary" role="img" aria-label={t("Reference outline")}>
           <div className="lab-ink" style={{maskImage:"url("+reference+")"}}/>
@@ -127,18 +136,18 @@ export function SliceViewer({ sample, file, model, images, result, original, vie
       </div>}
       {empty && view!=="original" && view!=="reference" && <p className="lab-empty" role="status">{t("The model selected no pixels on this slice.")}</p>}
     </div>}
-    {hasMask && <div className="lab-key">
+    {hasMask && !errors && <div className="lab-key">
       {view==="original" ? t("MRI without markings") : <>
         {view!=="reference" && <span><ModelLabel name={model}/> · {t(view==="mask"?"Model mask":"Model output")}</span>}
         {showReference && <span><i/>{t("Reference outline")}</span>}
-        {wipe ? <span>{t("Scan on the left, prediction on the right.")}</span> : (view==="overlay" || view==="compare") && <label>
+        {wipe ? <span>{t("Scan on the left, prediction on the right.")}</span> : view==="overlay" && <label>
           {t("Opacity")}<input type="range" min="0" max="100" value={opacity} onChange={e=>onOpacity(+e.target.value)}/>
           {percent(opacity/100)}</label>}
       </>}
     </div>}
   </>;
-  return <div className="lab-viewer" aria-busy={pending}>
+  return <div className="lab-viewer" data-errors={errors} aria-busy={pending}>
     {!expanded && frame}
-    <dialog className="lab-full" ref={pane} aria-label={t("Scan viewer")} onClose={()=>expand(false)}>{expanded && frame}</dialog>
+    <dialog className="lab-full" data-errors={errors} ref={pane} aria-label={t("Scan viewer")} onClose={()=>expand(false)}>{expanded && frame}</dialog>
   </div>;
 }

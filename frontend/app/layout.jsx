@@ -11,6 +11,7 @@ import "./chapters.css";
 import "./lab.css";
 import "./study-design.css";
 import "./cohort.css";
+import "./error-analysis.css";
 import { ThemeHead } from "./theme-head";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";

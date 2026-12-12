@@ -79,7 +79,7 @@ function Comparison({ runs, selected, selectModel }) {
   return (
     <section className="comparison-section" aria-labelledby="comparison-heading">
       <div className="section-heading"><h2 id="comparison-heading">{t("Model comparison")}</h2>
-        <span className="section-context"><span className="contour-key"/> {t("Predicted contours")}</span>
+        <span className="section-context">{t("Model mask")}</span>
       </div>
       <div className="comparison-grid">
         {MODEL_NAMES.map((model) => {
@@ -90,8 +90,8 @@ function Comparison({ runs, selected, selectModel }) {
                 {run?.result && <details><summary>{t("Model details")}</summary><WeightBadge meta={run.result} model={model}/></details>}
               </div>
               {run?.result ? <>
-                <img className="comparison-image" src={run.images.overlay}
-                  alt={t("Predicted contour from {model}", { model: LABELS[model] })} />
+                <img className="comparison-image" src={run.images.mask}
+                  alt={t("Binary mask from {model}", { model: LABELS[model] })} />
                 <div className="comparison-meta">
                   <span>{t("Mask area")}</span><strong>{number.format(run.result.analytics.area_px)} {t("px")}</strong>
                 </div>
@@ -118,8 +118,6 @@ export default function UploadWorkspace({ health, retry }) {
   const [preview, setPreview] = useState("");
   const [fileError, setFileError] = useState("");
   const [selected, setSelected] = useState("unet");
-  const [view, setView] = useState("wipe");
-  const [opacity, setOpacity] = useState(100);
   const [exampleOpacity, setExampleOpacity] = useState(85);
   const [runs, setRuns] = useState({});
   const [comparison, setComparison] = useState(false);
@@ -160,8 +158,6 @@ export default function UploadWorkspace({ health, retry }) {
     setComparison(false);
     setFile(candidate);
     dragDepth.current = 0; setDragging(false);
-    setView("wipe");
-    setOpacity(100);
     const browserReadable = candidate && (
       /^image\/(png|jpeg)$/i.test(candidate.type) || /\.(png|jpe?g)$/i.test(candidate.name)
     );
@@ -188,7 +184,6 @@ export default function UploadWorkspace({ health, retry }) {
     active.current = controller;
     setBusy(true);
     if (compare) setComparison(true);
-    setView("wipe");
     await runSliceModels(file, names, {
       loaded, cached: compare ? runs : {}, inventory, unavailable: health.data.unavailable_models, signal: controller.signal,
       onChange: (name, state) => setRuns((current) => ({ ...current, [name]: state })),
@@ -203,8 +198,9 @@ export default function UploadWorkspace({ health, retry }) {
 
   const original = images?.original || preview;
   const showing = example ? sample : null;
-  const visibleView = example ? sampleView : result ? view : "original";
+  const visibleView = example ? sampleView : result ? "mask" : "original";
   const instructions = {
+    errors:"Point to a pixel or focus the image and use the arrow keys. The white outline marks the reference.",
     wipe:"Move the divider to see what the model marked. Switch models to compare their masks on the same slice.",
     mask:"White pixels belong to the predicted mask. Black pixels are outside it.",
     original:"Show the scan without markings.",
@@ -230,12 +226,9 @@ export default function UploadWorkspace({ health, retry }) {
     <div className="lab-layout" data-example={example}>
       <SliceViewer key={example?"examples":"upload"} sample={showing} original={example ? null : original}
         model={example ? exampleModel : selected} images={example?null:images} file={example?null:file} result={example?null:result}
-        view={visibleView} onView={example ? setSampleView : setView} opacity={example ? exampleOpacity : opacity} onOpacity={example ? setExampleOpacity : setOpacity}
+        view={visibleView} onView={setSampleView} opacity={exampleOpacity} onOpacity={setExampleOpacity}
         viewerRef={viewerRef} pending={!example && Boolean(runs[selected]?.pending)} onPick={()=>inputRef.current?.click()}
-        onPreviewError={()=>{if(!result && preview)setPreview("");}}>
-        {result && <ScanFrames view="compare" images={images} original={original} opacity={opacity} file={file} model={selected}
-          onFocusView={setView}/>}
-      </SliceViewer>
+        onPreviewError={()=>{if(!result && preview)setPreview("");}}/>
       <aside className="lab-panel" key={example?"saved":"new"}>
         {example ? <>
           <Examples served={loaded.includes(exampleModel) ? inventory?.[exampleModel] : null} sample={sample} onSample={selectExample} model={exampleModel}
@@ -243,6 +236,7 @@ export default function UploadWorkspace({ health, retry }) {
           {IS_PUBLICATION && <UploadAvailability/>}
         </> : <>
           <div className="lab-step"><span>01</span><h2>{t("Slice input")}</h2></div>
+          <p id="ea-upload-note">{t("Error analysis requires a reference mask. For uploads, only the prediction is available.")}</p>
           <input className="sr-only" type="file" ref={inputRef} tabIndex={-1}
             aria-label={t("Choose a PNG, JPEG or TIFF slice")} accept="image/png,image/jpeg,image/tiff,.png,.jpg,.jpeg,.tif,.tiff"
             onChange={e=>{receiveFiles(e.target.files);e.target.value="";}}/>
@@ -260,7 +254,7 @@ export default function UploadWorkspace({ health, retry }) {
           {fileError && <p role="alert">{diagnostic(fileError)}</p>}
           <div className="lab-step"><span>02</span><h2><label htmlFor="model-select">{t("Choose a model")}</label></h2></div>
           <div className="lab-select">
-            <select id="model-select" value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setView("wipe");}}>
+            <select id="model-select" value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}>
               {MODEL_NAMES.map(name=><option key={name} value={name}>{LABELS[name]}</option>)}
             </select>
             <ChevronDown aria-hidden="true" size={17}/>
@@ -280,17 +274,17 @@ export default function UploadWorkspace({ health, retry }) {
             <p>{diagnostic(warning)}</p>{diagnostic(warning)!==warning && <details><summary>{t("Original API warning")}</summary><p lang="en">{warning}</p></details>}
           </div>)}
           {result && <><div className="lab-step"><span>03</span><h2>{t("Check the result")}</h2></div>
-            <p>{t("The outline shows the model prediction. There is no reference mask for this upload, so Dice cannot be calculated.")}</p></>}
+            <p>{t("White pixels show the prediction. Without a reference mask, slice-level Dice is unavailable.")}</p></>}
           {meta && <details><summary>{t("Model details")}</summary><WeightBadge meta={result||meta} model={selected}/>
             {meta.purpose==="evaluation" && <p>{t(validSeed(meta.seed) ? "seed {seed} · Validation threshold {threshold}" : "Validation threshold {threshold}", {seed:meta.seed,threshold:decimal.format(meta.threshold)})}</p>}
           </details>}
         </>}
       </aside>
     </div>
-    {example && <p className="lab-note">{t("The mask shows the pixels selected by the model. The reference is the annotation supplied with the MRI.")}</p>}
+    {example && visibleView!=="errors" && <p className="lab-note">{t("The mask shows the pixels selected by the model. The reference is the annotation supplied with the MRI.")}</p>}
     {!example && <Measurements result={result}/>}
     {!example && comparison && <div ref={comparing}><Comparison runs={runs} selected={selected} selectModel={name=>{
-      setSelected(name);setView("overlay");viewerRef.current?.focus();
+      setSelected(name);viewerRef.current?.focus();
     }}/></div>}
   </section>;
 }
