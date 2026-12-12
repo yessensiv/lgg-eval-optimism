@@ -129,7 +129,7 @@ function PatientDots({points,model,pick,low=false}) {
         <path d={"M"+(p.x-3)+" "+(p.y-3)+"l6 6m-6 0l6 -6"}/>
       </g>:<SymbolMark x={p.x} y={p.y} model={model} r={low?4:3.1} stroke={surface} strokeWidth={low ? .7 : .35}/>}
       <circle cx={p.x} cy={p.y} r={low?6:3.5} fill="transparent"/>
-      <title>{p.id} · {p.site} · Dice {p.dice.toFixed(4)}</title>
+      <title>{p.id+" · "+p.site+" · Dice "+p.dice.toFixed(4)}</title>
     </g>;
   });
 }

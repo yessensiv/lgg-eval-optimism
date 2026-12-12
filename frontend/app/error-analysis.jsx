@@ -2,55 +2,14 @@
 
 import { useId, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ScanSearch } from "lucide-react";
-import { archiveState, fromPointer, initialPoint, outcomes, size, stepPixel } from "../lib/error-pixels.mjs";
+import { archiveState, initialPoint, outcomes, size } from "../lib/error-pixels.mjs";
 import { MODELS } from "../lib/study.mjs";
 import { seedScope, sourceLabel } from "../lib/overview-data.mjs";
 import { useLanguage } from "./language";
 import { ChartExport } from "./chart-export";
 import { ModelLabel } from "./study-ui";
-import { loadExample, loupeSide, paintLoupe, paintMap } from "./error-raster.mjs";
-
-export default function ErrorAnalysis({sample, model, settings, setSettings}) {
-  const { t } = useLanguage();
-  const [loaded,setLoaded] = useState(null);
-  useEffect(()=>{
-    const abort = new AbortController();
-    loadExample(sample,abort.signal).then(images=>{
-      if (!abort.signal.aborted) setLoaded({sample,images});
-    }).catch(e=>{
-      if (!abort.signal.aborted) setLoaded({sample,error:e.message});
-    });
-    return ()=>abort.abort();
-  },[sample]);
-  if (loaded?.sample!==sample) return <p className="ea-status" role="status">{t("Checking saved masks…")}</p>;
-  if (loaded.error || !loaded.images.maps[model]) return <p className="ea-status" role="alert">
-    {t("Mask verification failed. Error counts are hidden.")} <code>{loaded.error}</code></p>;
-  return <Inspector key={sample.original} {...{sample,model,settings,setSettings,images:loaded.images}}/>;
-}
-
-function ErrorMap({plane,point,model,onPoint}) {
-  const ref = useRef(null);
-  const {t} = useLanguage();
-  useEffect(()=>{
-    const ctx=ref.current.getContext("2d");
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(plane,0,0);
-  },[plane]);
-  function inspect(event) {
-    onPoint(fromPointer(event.clientX,event.clientY,event.currentTarget.getBoundingClientRect()),model);
-  }
-  return <div className="ea-film">
-    <canvas ref={ref} width={plane.width} height={plane.height} tabIndex={0} role="application"
-      aria-label={MODELS[model]+" · "+t("Move the magnifier with the arrow keys.")}
-      aria-keyshortcuts="ArrowDown ArrowUp ArrowLeft ArrowRight"
-      onPointerDown={inspect} onPointerMove={inspect} onFocus={()=>onPoint(point,model)}
-      onKeyDown={event=>{
-        const next=stepPixel(point,event.key,event.shiftKey?10:1);
-        if (next) {event.preventDefault();onPoint(next,model);}
-      }}/>
-    <i aria-hidden="true" style={{left:(point.x+.5)/size*100+"%",top:(point.y+.5)/size*100+"%"}}/>
-  </div>;
-}
+import { Viewport } from "./viewport";
+import { loupeSide, paintLoupe, paintMap } from "./error-raster.mjs";
 
 function Magnifier({plane,map,point}) {
   const {t}=useLanguage();
@@ -82,7 +41,7 @@ export function PixelBars({map,peak}) {
   </figure>;
 }
 
-function Inspector({images,sample,model,settings,setSettings}) {
+export default function ErrorAnalysis({images,sample,model,settings,setSettings,station}) {
   const { t, percent }=useLanguage();
   const {layers,opacity,second}=settings;
   const [cursor,setCursor]=useState(()=>({point:initialPoint(images.maps[model].pixels),model}));
@@ -101,7 +60,7 @@ function Inspector({images,sample,model,settings,setSettings}) {
   return <div className="ea" data-compare={Boolean(comparison)}>
     <div className="ea-context">
       <div><strong>{sample.patient} · {t("Slice {number}",{number:sample.slice})}</strong>
-        <small>{scope} · {sample.protocol} · {t("Fold {fold}",sample)}</small></div>
+        <small>{scope} · {sample.protocol} · {t("Fold {fold}",sample)} · TSS {sample.site}</small></div>
       {others.length>0 && <label>{t("Compare with")}
         <span><select value={comparison} onChange={e=>{setSettings({...settings,second:e.target.value});setCursor({point,model});}}>
           <option value="">{t("One model")}</option>
@@ -126,7 +85,8 @@ function Inspector({images,sample,model,settings,setSettings}) {
       <div className="ea-maps">
         {selected.map(name=><div key={name} className="ea-map">
           <div><ModelLabel name={name}/><small>{size} × {size} {t("px")}</small></div>
-          <ErrorMap plane={planes[name]} point={point} model={name} onPoint={(pos,m)=>setCursor({point:pos,model:m})}/>
+          <div className="ea-film"><Viewport key={name} plane={planes[name]} base={images.scan} station={station} animate={layers.outline}
+            point={point} label={MODELS[name]+" · "+t("Error analysis")} inspect={pos=>setCursor({point:pos,model:name})}/></div>
         </div>)}
       </div>
       <Magnifier plane={planes[active]} map={images.maps[active]} point={point}/>

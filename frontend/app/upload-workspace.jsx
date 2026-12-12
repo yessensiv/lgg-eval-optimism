@@ -200,6 +200,7 @@ export default function UploadWorkspace({ health, retry }) {
   const showing = example ? sample : null;
   const visibleView = example ? sampleView : result ? "mask" : "original";
   const instructions = {
+    grid:"Compare views of the same slice. Zoom and drag any view to move them together.",
     errors:"Point to a pixel or focus the image and use the arrow keys. The white outline marks the reference.",
     wipe:"Move the divider to see what the model marked. Switch models to compare their masks on the same slice.",
     mask:"White pixels belong to the predicted mask. Black pixels are outside it.",
@@ -224,10 +225,10 @@ export default function UploadWorkspace({ health, retry }) {
     <p className="lab-deck">{t(example ? instructions[sampleView] :
         "Choose one anonymized MRI slice. The image is sent to the study server only when you run a model.")}</p>
     <div className="lab-layout" data-example={example}>
-      <SliceViewer key={example?"examples":"upload"} sample={showing} original={example ? null : original}
+      <SliceViewer key={example?sample.original:"upload"} sample={showing} original={example ? null : original}
         model={example ? exampleModel : selected} images={example?null:images} file={example?null:file} result={example?null:result}
         view={visibleView} onView={setSampleView} opacity={exampleOpacity} onOpacity={setExampleOpacity}
-        viewerRef={viewerRef} pending={!example && Boolean(runs[selected]?.pending)} onPick={()=>inputRef.current?.click()}
+        viewerRef={viewerRef} pending={!example && Object.values(runs).some(run=>run.pending)} onPick={()=>inputRef.current?.click()}
         onPreviewError={()=>{if(!result && preview)setPreview("");}}/>
       <aside className="lab-panel" key={example?"saved":"new"}>
         {example ? <>

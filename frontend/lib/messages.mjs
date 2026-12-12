@@ -8,7 +8,9 @@ import { scaleMessages } from "./scale-messages.mjs";
 
 // Each entry contains the English source, Kazakh, and Russian, in that order.
 import { scienceMessages } from "./science-messages.mjs";
+import { workstationMessages } from "./workstation-messages.mjs";
 export const messages = [
+  ...workstationMessages,
   ...scienceMessages,
   ...cohortMessages,
   ...overviewMessages,
