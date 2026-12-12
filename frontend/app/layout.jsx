@@ -2,6 +2,15 @@ import "./globals.css";
 import "./research.css";
 import "./sections.css";
 import "./dashboard.css";
+import "./type.css";
+import "./instrument.css";
+import "./index-shell.css";
+import "./overview.css";
+import "./protocol-scale.css";
+import "./chapters.css";
+import "./lab.css";
+import "./study-design.css";
+import { ThemeHead } from "./theme-head";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { readDashboardRecords } from "../lib/dashboard-records.mjs";
@@ -21,7 +30,7 @@ export async function generateMetadata() {
 export default async function RootLayout({ children }) {
   const [language, records] = await Promise.all([requestLanguage(), readDashboardRecords()]);
   return (
-    <html lang={language}>
+    <html lang={language} data-theme="dark" suppressHydrationWarning><ThemeHead/>
       <body><LanguageProvider initialLanguage={language}>
         <DashboardRecordsProvider records={records}>{children}</DashboardRecordsProvider>
       </LanguageProvider></body>

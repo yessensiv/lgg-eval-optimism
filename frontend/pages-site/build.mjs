@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readReport } from "../lib/report-reader.mjs";
@@ -63,6 +63,8 @@ async function exportReports(dataset) {
 }
 
 run(process.execPath, [path.resolve(site, "../node_modules/next/dist/bin/next"), "build", "--webpack"], site);
+await cp(path.resolve(site, "../public/licences"), path.join(output, "licences"), { recursive: true });
+await cp(path.resolve(site, "../public/atlas"), path.join(output, "atlas"), { recursive: true });
 for (const dataset of ["real", "synthetic"]) await exportReports(dataset);
 for (const file of SOURCE_FILES) {
   await writeJson(path.join(data, "code", file + ".json"), await readSourceFile(file, root));

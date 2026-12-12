@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "report": "draft_stage1",
+  "reportSha256": "ee8ae91bff2171e9af77acabc3089ddbae0da196d897cf1e10c3dd9cf798b2bb",
+  "modelCodeGitHash": "115173813a2a051cd184c82d36e6b069be95d164",
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "segmentation-models-pytorch": "0.6.0"
+  },
+  "models": {
+    "attention_unet": {
+      "trainable": 4123817,
+      "total": 4123817,
+      "expectedTotal": 4123817,
+      "matchesExpected": true,
+      "encoderProvider": null,
+      "baseChannels": 24,
+      "encoderWeightsRequested": "smp-hub/resnet34.imagenet",
+      "encoderWeightsUsed": null,
+      "verifiedRunLogs": 20,
+      "seeds": [
+        42
+      ],
+      "trainingGitHashes": [
+        "24a0df4e92fbadd972af8467726670d0c9c7be36"
+      ],
+      "checkpoint": "runs/paper_stage1/A/attention_unet/seed_42/fold_0/best.pth",
+      "checkpointSha256": "1c831a86b4ef74403ce5d3f755abb63a3a939664382019cf89260b84989aee16"
+    },
+    "resnet_unet": {
+      "trainable": 22896417,
+      "total": 22896417,
+      "expectedTotal": 22896417,
+      "matchesExpected": true,
+      "encoderProvider": "segmentation_models_pytorch",
+      "baseChannels": 24,
+      "encoderWeightsRequested": "smp-hub/resnet34.imagenet",
+      "encoderWeightsUsed": "smp-hub/resnet34.imagenet@7a57b34f723329ff020b3f8bc41771163c519d0c",
+      "verifiedRunLogs": 20,
+      "seeds": [
+        42
+      ],
+      "trainingGitHashes": [
+        "24a0df4e92fbadd972af8467726670d0c9c7be36",
+        "e3109161023eaa23e30266998f6f35cd48544382"
+      ],
+      "checkpoint": "runs/paper_stage1/A/resnet_unet/seed_42/fold_0/best.pth",
+      "checkpointSha256": "efaff05eed8727f120315ab8891d8d74ffe43dbd1c2c1a44c7fa8c4fb1343396"
+    },
+    "unet": {
+      "trainable": 4074313,
+      "total": 4074313,
+      "expectedTotal": 4074313,
+      "matchesExpected": true,
+      "encoderProvider": null,
+      "baseChannels": 24,
+      "encoderWeightsRequested": "smp-hub/resnet34.imagenet",
+      "encoderWeightsUsed": null,
+      "verifiedRunLogs": 20,
+      "seeds": [
+        42
+      ],
+      "trainingGitHashes": [
+        "24a0df4e92fbadd972af8467726670d0c9c7be36",
+        "e3109161023eaa23e30266998f6f35cd48544382"
+      ],
+      "checkpoint": "runs/paper_stage1/A/unet/seed_42/fold_0/best.pth",
+      "checkpointSha256": "f32b0560890b1efdb4474df659691b833017bbf4a0fe785c90ce02a777624cfb"
+    }
+  }
+}

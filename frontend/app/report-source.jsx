@@ -6,33 +6,45 @@ import { IS_PUBLICATION, loadReport, reportFigureUrl } from "../lib/publication.
 import { useLanguage } from "./language";
 import Icon from "./ui-icon";
 
-const SOURCES = { auto: "Latest available", final: "Final report", draft: "Stage 1 draft",
+const SOURCES = { auto: "Automatic selection", final: "Final report", draft: "Draft",
   published: "Published report", uploaded: "Opened report", api: "Study API" };
 
-export function useReportSelection(refreshKey) {
-  const [dataset, setDataset] = useState("real");
-  const [source, setSource] = useState("auto");
+const initialReportKey = "real/auto/0/";
+
+export function useReportSelection(refreshKey, initialResource = null) {
+  const [{dataset, source, revision}, setSelection] = useState({dataset: "real", source: "auto", revision: 0});
   const [upload, setUpload] = useState(null);
-  const [resource, setResource] = useState(null);
+  const initial = useRef(initialResource);
+  const [resource, setResource] = useState(() => initialResource && {
+    key: initialReportKey, bundle: initialResource.bundle, error: initialResource.error, status: initialResource.errorStatus,
+  });
   const [feedback, setFeedback] = useState("");
   const version = useRef(0);
-  const key = [dataset, source, refreshKey, source === "uploaded" ? upload?.digest : ""].join("/");
+  const selectionKey = [dataset, source, refreshKey, source === "uploaded" ? upload?.digest : ""].join("/");
+  const key = revision ? selectionKey + "/" + revision : selectionKey;
   useEffect(() => {
+    if (initial.current && key === initialReportKey) return;
     if (source === "uploaded" && !upload?.digest) return;
     const controller = new AbortController();
     loadReport(dataset, source === "uploaded" ? "auto" : source, source === "uploaded" ? upload.digest : null,
       controller.signal).then((bundle) => {
       if (!controller.signal.aborted) setResource({ key, bundle });
-    }).catch(() => {
-      if (!controller.signal.aborted) setResource({ key, error: true });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setResource({ key, error: true, status: error.status });
     });
     return () => controller.abort();
   }, [key, dataset, source, upload?.digest]);
   const current = resource?.key === key ? resource : { loading: true };
-  const isUpload = source === "uploaded";
+  const isUpload = source === "uploaded" && upload?.manifest.dataset === dataset;
+  const importing = feedback === "Reading report files";
   const preferFiles = isUpload && Object.keys(upload.tables).length > 0;
-  const report = (preferFiles ? upload.report : current.bundle?.report) || (isUpload ? upload.report : null);
-  function choose(value) { version.current++; setSource(value); setFeedback(""); }
+  const report = importing ? null :
+    (preferFiles ? upload.report : current.bundle?.report) || (isUpload ? upload.report : null);
+  function choose(value, nextDataset = dataset) {
+    const revision = ++version.current;
+    setSelection({dataset: nextDataset, source: value, revision});
+    setFeedback("");
+  }
   async function open(files, append) {
     if (!files.length) return;
     const token = ++version.current;
@@ -40,16 +52,20 @@ export function useReportSelection(refreshKey) {
     try {
       const next = await importReport(files, append ? upload : null);
       if (version.current !== token) return;
-      setUpload(next); setDataset(next.manifest.dataset); setSource("uploaded"); setFeedback("");
+      setUpload(next);
+      setSelection({dataset: next.manifest.dataset, source: "uploaded", revision: token});
+      setFeedback("");
     } catch (e) {
       if (version.current === token) setFeedback(["Report file too large", "No listed report files selected"].includes(e.message)
         ? e.message : "Could not open report files");
     }
   }
-  return { dataset, source, upload, report, bundle: current.bundle, loading: !report && current.loading,
-    error: current.error && !isUpload, feedback, choose, open,
-    changeDataset(value) { choose("auto"); setDataset(value); },
-    activeSource: isUpload ? "uploaded" : current.bundle?.source,
+  return { dataset, source, upload, report, bundle: importing ? null : current.bundle,
+    loading: importing || Boolean(!report && current.loading),
+    error: Boolean(!importing && current.error && !isUpload),
+    errorStatus: !importing && !isUpload ? current.status ?? null : null, feedback, choose, open,
+    changeDataset(value) { choose("auto", value); },
+    activeSource: importing ? null : isUpload ? "uploaded" : current.bundle?.source,
   };
 }
 
@@ -70,7 +86,7 @@ export function ReportControls({ selection, apiFallback, refresh }) {
       </select>
     </label>
     <span className="source-readout" aria-live="polite">{t(SOURCES[selection.activeSource] ||
-      (apiFallback ? SOURCES.api : selection.loading ? "Loading report" : "Report pending"))}</span>
+      (apiFallback ? SOURCES.api : selection.error ? "Report unavailable" : selection.loading ? "Loading report" : "Report pending"))}</span>
     <div className="report-actions">
       <label className="file-action"><Icon name="file" size={14}/>{t("Open JSON")}
         <input type="file" accept=".json,application/json" onChange={pick}/></label>
@@ -109,7 +125,7 @@ export function ReportFigure({ selection }) {
       <img alt={t("Saved report comparison for protocol {protocol}", { protocol })} src={url} onError={() => setFailed(url)}/></a>
       : <p className="pending-state">{t("Open the report folder to view its saved figure.")}</p>}
     <div className="grid-caption">
-      <p>{t("The grid generator uses the lowest seed and fold shared by all models and aligns saved examples by patient, site and slice.")}</p>
+      <p>{t("The grid uses the lowest seed and fold shared by all models and aligns examples by patient, TSS and slice.")}</p>
       <p>{t("Slice selection in report.json")}: {t("selection rule not recorded")}. {t(IS_PUBLICATION ? "Published fold examples include their recorded selection notes." : "Per-example records are available in the local fold archive when present.")}</p>
     </div>
   </div>;

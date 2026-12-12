@@ -1,5 +1,6 @@
 "use client";
 
+import { validSeed } from "../lib/overview-data.mjs";
 import { useState } from "react";
 import { useLanguage } from "./language";
 import { auditPermutations } from "../lib/study.mjs";
@@ -11,13 +12,13 @@ export function SitePanel({ index, report, model, loading }) {
   const lowSites = sites.filter((s) => s.low_n);
   return <section className="figure-card site-panel" aria-labelledby="site-title">
     <div className="card-intro">
-      <p className="kicker">{t("Tissue source site (institution proxy)")}</p>
-      <div className="card-title-line"><h2 id="site-title">{t("Site performance")}</h2>
+      <p className="kicker">{t("Tissue source site (TSS), an institution proxy")}</p>
+      <div className="card-title-line"><h2 id="site-title">{t("Performance by TSS")}</h2>
         <span className="site-context"><ModelLabel name={model}/><ProtocolLabel name="C"/></span></div>
-      <p>{t("Each site mean gives equal weight to its held-out patients. Confidence intervals resample patients.")}</p>
+      <p>{t("Each test patient has equal weight within a TSS group. Intervals use patient resampling.")}</p>
     </div>
-    {sites.length ? <><div className="table-scroll" tabIndex={0} role="region" aria-label={t("Held-out site results")}>
-      <table><thead><tr><th>{t("Site")}</th><th>{t("Patients")}</th><th>{t("Slices")}</th><th>{t("Patient-level pooled Dice")}</th><th>{t("Interval")}</th></tr></thead>
+    {sites.length ? <><div className="table-scroll" tabIndex={0} role="region" aria-label={t("Results for held-out TSS groups")}>
+      <table><thead><tr><th>{t("TSS")}</th><th>{t("Patients")}</th><th>{t("Slices")}</th><th>{t("Patient-level pooled Dice")}</th><th>{t("Interval")}</th></tr></thead>
         <tbody>{sites.map((site) => {
           const outcome = report?.sites.find((r) => r.site === site.site && r.model === model);
           return <tr key={site.site}><th scope="row"><span className="site-name">{site.site}</span>
@@ -29,10 +30,10 @@ export function SitePanel({ index, report, model, loading }) {
           </tr>;
         })}</tbody>
       </table></div>
-      {!report && <p className="table-footnote">{t("Site scores are pending the published Protocol C report.")}</p>}
+      {!report && <p className="table-footnote">{t("TSS scores await the protocol C report.")}</p>}
       {lowSites.length > 0 && <p className="small-site-note"><span className="low-n">{t("low n")}</span>
         {lowSites.map((site) => `${site.site} (${t("patients: {count}", { count: integer.format(site.n_patients) })})`).join(", ")}.
-        {" "}{t("Small sites contribute to the pooled estimate. Their site summaries are descriptive.")}</p>}
+        {" "}{t("Small TSS groups contribute to the pooled estimate. Their individual results are descriptive.")}</p>}
     </> : <div className="card-state"><Pending loading={loading}>{t("The cohort index is pending. Run the pipeline to generate.")}</Pending></div>}
   </section>;
 }
@@ -50,53 +51,54 @@ export function ShortcutPanel({ audit, dataset, loading }) {
   const rows = audit?.rows || [];
   const classifiers = [...new Set(rows.map((r) => r.classifier))];
   const classifier = classifiers.includes(choice) ? choice : classifiers[0];
-  const seeds = [...new Set(rows.filter((r) => r.classifier === classifier).map((r) => String(r.seed)))];
+  const seeds = [...new Set(rows.filter((r) => r.classifier === classifier && validSeed(r.seed)).map((r) => String(r.seed)))];
   const seed = seeds.includes(seedChoice) ? seedChoice : seeds[0];
-  const series = rows.filter((r) => r.classifier === classifier && String(r.seed) === seed);
+  const series = rows.filter((r) => r.classifier === classifier && (seed === undefined || String(r.seed) === seed));
   const exclusions = audit?.sites.filter((s) => !s.eligible).map((s) => s.site) || [];
   return <section className="figure-card audit-panel" aria-labelledby="audit-title">
     <div className="card-intro">
       <p className="kicker">{t("Independent cohort audit")}</p>
-      <h2 id="audit-title">{t("Site shortcut audit")}</h2>
-      <p>{t("Can image features predict the tissue source site? Balanced accuracy gives each eligible site equal weight.")}</p>
+      <h2 id="audit-title">{t("TSS shortcut audit")}</h2>
+      <p>{t("Can image features predict the TSS code? Balanced accuracy weights each eligible TSS group equally.")}</p>
     </div>
     {series.length ? <>
       <div className="audit-controls">
         <label>{t("Classifier")} <select value={classifier} onChange={(e) => setChoice(e.target.value)}>
           {classifiers.map((c) => <option key={c} value={c}>{t(CLASSIFIER[c] || c)}</option>)}
         </select></label>
-        <label>{t("Seed")} <select value={seed} onChange={(e) => setSeedChoice(e.target.value)}>
+        {seed !== undefined && <label>{t("seed")} <select value={seed} onChange={(e) => setSeedChoice(e.target.value)}>
           {seeds.map((s) => <option key={s}>{s}</option>)}
-        </select></label>
+        </select></label>}
       </div>
       <div className="audit-legend"><span><i/>{t("Observed")}</span><span><i/>{t("Chance")} {percent(series[0].chance)}</span></div>
       <div className="table-scroll" tabIndex={0} role="region" aria-label={t("Shortcut audit by feature set")}>
-        <table className="audit-table"><thead><tr><th>{t("Feature set")}</th><th>{t("Balanced accuracy")}</th><th>{t("Holm")} <i>p</i></th></tr></thead>
+        <table className="audit-table"><thead><tr><th>{t("Feature set")}</th><th>{t("Balanced accuracy")}</th><th>{t("Holm")} <i>p</i> · {t("family = {count}", {count: series.length})}</th></tr></thead>
           <tbody>{series.map((r) => <tr key={r.region + r.normalization}>
             <th scope="row">{t(REGION[r.region] || r.region)}<small>{t(NORMALIZATION[r.normalization] || r.normalization)}</small></th>
             <td><div className="audit-value"><span className="audit-track" aria-hidden="true">
               <span style={{ width: `${r.balanced_accuracy * 100}%` }}/><i style={{ left: `${r.chance * 100}%` }}/>
-            </span>{percent(r.balanced_accuracy)}</div></td><td>{permutationProbability(r.p_holm, permutations, series.length)}</td>
+            </span>{percent(r.balanced_accuracy)}</div></td><td>{seed === undefined ? "—" : permutationProbability(r.p_holm, permutations, series.length)}</td>
           </tr>)}</tbody></table>
       </div>
       <p className="table-footnote">{t("Eligible patients: {count}.", { count: integer.format(series[0].n_patients) })}{" "}
-        {permutations ? t("For this classifier and seed, the Holm correction covers {settings} feature settings. Number of permutations: {count}.", {
+        {permutations && seed !== undefined ? t("For this classifier and seed, the Holm correction covers {settings} feature settings. Number of permutations: {count}.", {
           settings: integer.format(series.length), count: integer.format(permutations),
         }) : t("The permutation count for this audit could not be verified.")}
-        {exclusions.length > 0 && " " + t("Excluded sites: {sites}.", { sites: exclusions.join(", ") })}</p>
-    </> : <div className="card-state"><Pending loading={loading}>{t("The site-classification audit is pending. Run the pipeline to generate.")}</Pending></div>}
+        {exclusions.length > 0 && " " + t("Excluded TSS codes: {sites}.", { sites: exclusions.join(", ") })}</p>
+    </> : <div className="card-state"><Pending loading={loading}>{t("The TSS classification audit is pending. Run the pipeline to generate.")}</Pending></div>}
   </section>;
 }
 
 function Metadata({ title, data, children }) {
   const { t, date } = useLanguage();
+  const observed = (Array.isArray(data?.seed) ? data.seed : [data?.seed]).filter(validSeed);
   return <div className="meta-group"><h3>{t(title)}</h3>
     {data ? <dl>
       {data.date_utc && <><dt>{t("Recorded (UTC)")}</dt><dd><time dateTime={data.date_utc}>{date(data.date_utc)}</time></dd></>}
       {data.git_hash && <><dt>{t("Revision")}</dt><dd title={data.git_hash}><code>{data.git_hash.slice(0, 12)}</code>
         {data.git_dirty === true && " · " + t("uncommitted changes")}</dd></>}
-      {data.seed != null && <><dt>{t(Array.isArray(data.seed) ? "Analysis seeds" : "Analysis seed")}</dt>
-        <dd>{Array.isArray(data.seed) ? data.seed.join(", ") : data.seed}</dd></>}
+      {observed.length > 0 && <><dt>{t(observed.length > 1 ? "Analysis seeds" : "Analysis seed")}</dt>
+        <dd>{observed.join(", ")}</dd></>}
       {children}
     </dl> : <p>{t("Awaiting the run manifest.")}</p>}
   </div>;
@@ -107,7 +109,7 @@ export function Provenance({ data, dataset }) {
   const report = data?.report?.meta;
   const verification = report?.verification;
   return <section id="methods" className="figure-card methods" aria-labelledby="methods-title">
-    <details><summary><div><span className="kicker">{t("Reproducibility")}</span><h2 id="methods-title">{t("Methods & provenance")}</h2></div>
+    <details open><summary><div><span className="kicker">{t("Reproducibility")}</span><h2 id="methods-title">{t("Methods & provenance")}</h2></div>
       <span className="disclosure-arrow" aria-hidden="true">⌄</span></summary>
       <div className="methods-body">
         <p>{t("Study data")}: <strong>{t(dataset === "real" ? "TCGA–LGG MRI cohort" : "Synthetic fixture")}</strong>.{" "}

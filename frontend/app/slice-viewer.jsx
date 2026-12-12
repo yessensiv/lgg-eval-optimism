@@ -1,0 +1,127 @@
+"use client";
+
+import { validSeed } from "../lib/overview-data.mjs";
+import { useRef, useState } from "react";
+import { Maximize2, Minimize2, ChevronsLeftRight, ImageUp, ScanLine } from "lucide-react";
+import { IS_PUBLICATION, PAGES_BASE } from "../lib/publication.mjs";
+import { REPOSITORY } from "../lib/source-catalog.mjs";
+import { archiveCases } from "../lib/archive-cases.mjs";
+import { useLanguage } from "./language";
+import { ModelLabel } from "./study-ui";
+
+function archiveFile(name) {
+  return PAGES_BASE + "/atlas/" + name;
+}
+
+export function Examples({ sample, onSample, model, onModel }) {
+  const { t, score } = useLanguage();
+  return <div className="lab-examples">
+    <div className="lab-step"><span>01</span><h2>{t("Choose a slice")}</h2></div>
+    <div className="lab-thumbs" role="group" aria-label={t("Examples use one patient per thumbnail.")}>
+      {archiveCases.map((item,i)=><button key={item.original} type="button" aria-label={t("Patient example {n}",{n:i+1})}
+        aria-pressed={item===sample} onClick={()=>onSample(item)}>
+        <img src={archiveFile(item.original)} alt=""/><small>{String(i+1).padStart(2,"0")}</small>
+      </button>)}
+    </div>
+    <div className="lab-step"><span>02</span><h2>{t("Compare models")}</h2><b>Dice</b></div>
+    <div className="lab-models">
+      {Object.entries(sample.models).map(([name,record])=>
+        <button key={name} type="button" data-model={name} aria-pressed={model===name} onClick={()=>onModel(name)}>
+          <ModelLabel name={name}/><strong>{score(record.dice)}</strong>
+          <i aria-hidden="true"><i style={{transform:"scaleX("+record.dice+")"}}/></i>
+        </button>)}
+    </div>
+    <p>{t("Dice measures overlap with the reference. 1 means a perfect match, 0 means no overlap.")} {t("Scores here describe this slice only.")}</p>
+    <details><summary>{t("Where did these examples come from?")}</summary>
+      <p>{t("Saved predictions from the TCGA–LGG test set. Each thumbnail shows a different patient. These examples stay the same when you change reports.")}</p>
+      <p>{t("Protocol")} {sample.protocol} · {validSeed(sample.seed) ? t("seed {seed} · fold {fold}", sample) : t("Fold {fold}", sample)} · {t("Slice {number}",{number:sample.slice})} · {sample.preset}</p>
+      <p><a href="https://www.kaggle.com/datasets/mateuszbuda/lgg-mri-segmentation">Buda, Saha &amp; Mazurowski</a> · <a href="https://doi.org/10.7937/K9/TCIA.2016.L4LTD3TK">TCIA / TCGA</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC BY-NC-SA 4.0</a></p>
+    </details>
+  </div>;
+}
+
+export function UploadAvailability({health,retry}) {
+  const { t, diagnostic } = useLanguage();
+  if (IS_PUBLICATION) return <p>{t("Viewing saved examples only. Open the local app to process your own file.")} <a href={REPOSITORY+"#dashboard"}>{t("Local setup instructions")}</a></p>;
+  if (health.loading) return <p role="status">{t("Checking models…")}</p>;
+  if (!health.error) return null;
+  return <div className="lab-offline" role="status">
+    <p>{t("The model server is offline. Restart Start-LGG.cmd and open the new tab, or explore saved examples.")}</p>
+    <button type="button" title={diagnostic(health.error)} onClick={retry}>{t("Check connection")} ↻</button>
+  </div>;
+}
+
+const modes = { wipe:"Compare", original:"Original", overlay:"Overlay", mask:"Mask", reference:"Reference" };
+
+export function SliceViewer({ sample, file, model, images, result, original, view, onView,
+  opacity, onOpacity, pending, onPreviewError, onPick, viewerRef, children }) {
+  const { t, percent } = useLanguage();
+  const [split, move] = useState(30);
+  const [expanded, expand] = useState(false);
+  const [failed, setFailed] = useState("");
+  const pane = useRef(null);
+  const saved = sample?.models[model];
+  const hasMask = Boolean(saved || result);
+  const image = sample ? archiveFile(sample.original) : original;
+  const mask = saved ? archiveFile(saved.mask) : images?.mask;
+  const reference = sample && archiveFile(sample.reference);
+  const wipe = view==="wipe";
+  const showPrediction = wipe || view==="overlay";
+  const empty = saved?.empty || result?.analytics.area_px===0;
+  const identity = sample?.original + model;
+  const showReference = sample && (view==="reference" || view==="overlay");
+  const frame = <>
+    <div className="lab-tools" ref={viewerRef} tabIndex={-1}>
+      <div role="group" aria-label={t("View")}>
+        {hasMask ? Object.entries(modes).filter(([key])=>sample || key!=="reference").map(([key,label])=>
+          <button type="button" key={key} aria-pressed={key===view} onClick={()=>onView(key)}>{t(label)}</button>) :
+          <span>{t(file ? "Uploaded MRI slice" : "Slice input")}</span>}
+        {result && <button type="button" aria-pressed={view==="compare"} onClick={()=>onView("compare")}>{t("All views")}</button>}
+      </div>
+      {image && <button type="button" className="lab-expand" aria-label={t(expanded?"Collapse viewer":"Expand viewer")}
+        onClick={()=>{if(expanded) pane.current.close();else{pane.current.showModal();expand(true);}}}>
+        {expanded ? <Minimize2 size={17}/> : <Maximize2 size={17}/>}
+      </button>}
+    </div>
+    {view==="compare" && result ? children : <div className="lab-screen" data-model={model} data-busy={pending}>
+      <div className="lab-grid" aria-hidden="true"/>
+      {image && failed!==identity ? <div className="lab-film" style={{"--cut":split+"%"}}>
+        <img className="lab-mri" key={image} src={view==="mask"?mask:image} draggable={false}
+          alt={t(view==="mask" ? "Model mask" : sample ? "Original FLAIR" : "Uploaded MRI slice")}
+          onError={()=>sample?setFailed(identity):onPreviewError()}/>
+        {showPrediction && hasMask && <div className="lab-layer" style={{clipPath:wipe?"inset(0 0 0 var(--cut))":"none",opacity:opacity/100}}>
+          {saved ? <div className="lab-ink" key={identity} role="img" aria-label={t("Model mask")}
+            style={{maskImage:"url("+mask+")"}}/> : <img src={images.overlay} alt={t("Predicted contour")}/>}
+        </div>}
+        {showReference && <div className="lab-boundary" role="img" aria-label={t("Reference outline")}>
+          <div className="lab-ink" style={{maskImage:"url("+reference+")"}}/>
+        </div>}
+        {wipe && hasMask && <>
+          <span className="lab-divider" aria-hidden="true"><ChevronsLeftRight size={20}/></span>
+          <input type="range" min="0" max="100" value={split} onChange={e=>move(+e.target.value)}
+            aria-label={t("Move the comparison divider")} aria-valuetext={percent(split/100)}/>
+        </>}
+      </div> : sample ? <p role="alert">{t("Example unavailable")}</p> : file ?
+        <p role="status"><ScanLine size={32}/>{t(pending?"Segmenting…":"Run segmentation to preview this file.")}</p> :
+        !IS_PUBLICATION && <button type="button" className="lab-pick" onClick={onPick}><ImageUp size={38}/>{t("Choose a PNG, JPEG or TIFF slice")}</button>}
+      {image && <div className="lab-hud">
+        <span>{sample ? "TCGA–LGG" : file?.name}</span>
+        <span>{sample ? t("Slice {number}",{number:sample.slice}) : result && result.width+" × "+result.height+" "+t("px")}</span>
+      </div>}
+      {empty && view!=="original" && view!=="reference" && <p className="lab-empty" role="status">{t("The model selected no pixels on this slice.")}</p>}
+    </div>}
+    {hasMask && <div className="lab-key">
+      {view==="original" ? t("MRI without markings") : <>
+        {view!=="reference" && <span><ModelLabel name={model}/> · {t(view==="mask"?"Model mask":"Model output")}</span>}
+        {showReference && <span><i/>{t("Reference outline")}</span>}
+        {wipe ? <span>{t("Scan on the left, prediction on the right.")}</span> : (view==="overlay" || view==="compare") && <label>
+          {t("Opacity")}<input type="range" min="0" max="100" value={opacity} onChange={e=>onOpacity(+e.target.value)}/>
+          {percent(opacity/100)}</label>}
+      </>}
+    </div>}
+  </>;
+  return <div className="lab-viewer" aria-busy={pending}>
+    {!expanded && frame}
+    <dialog className="lab-full" ref={pane} aria-label={t("Scan viewer")} onClose={()=>expand(false)}>{expanded && frame}</dialog>
+  </div>;
+}

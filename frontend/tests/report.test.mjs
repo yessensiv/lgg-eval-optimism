@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import fs, { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { parameterCount } from "../lib/architecture.mjs";
@@ -7,7 +8,7 @@ import { assembleReport, modelSeedCount, parseCsv, protocolDrop } from "../lib/r
 import { csvExport, markdownExport, reportDocument } from "../lib/report-export.mjs";
 import { importReport } from "../lib/report-import.mjs";
 import { readReport } from "../lib/report-reader.mjs";
-import { selectPublishedReport } from "../lib/publication.mjs";
+import { loadReport, selectPublishedReport } from "../lib/publication.mjs";
 import { fixtureManifest as log, fixtureReport, fixtureTables } from "./report-fixture.mjs";
 
 test("Pages selects the requested publication and matches uploaded manifests by digest", () => {
@@ -43,6 +44,16 @@ test("partial or wrong-cohort evidence produces pending metrics, not scores from
 });
 test("Markdown, printable tables and CSV preserve report-specific figures, precision and verification", () => {
   const r=fixtureReport();
+  for (const language of ["en", "ru", "kk"]) {
+    const partial = reportDocument({...r, seedsByModel:{}}, language, "draft");
+    assert.doesNotMatch(partial.summary.join(" "), /seed|undefined|NaN|\{\w+\}/i);
+    assert.doesNotMatch(partial.metrics.headers.join(" "), /seed/i);
+    assert.deepEqual(partial.contrasts.rows[0].slice(-3), ["—", "—", "—"]);
+    const scoped = reportDocument(r, language, "draft");
+    assert.match(scoped.summary[0], /seed 14/);
+    assert.doesNotMatch(scoped.summary[0], /seed 1(?:5|6)|\{\w+\}/);
+  }
+  r.contrasts = r.contrasts.map(row => ({...row, holm_family_size: r.contrasts.length}));
   const doc=reportDocument(r);
   assert.equal(doc.metrics.rows.length,4); assert.equal(doc.contrasts.rows.length,3);
   const md=markdownExport(r);
@@ -115,4 +126,88 @@ test("parameter counts match torch model.parameters() for the default width and 
   for (const [w,values] of [[24,[4074313,22896417,4123817]],[4,[113933,21426017,115387]]]) {
     assert.deepEqual(["unet","resnet_unet","attention_unet"].map(m=>parameterCount(m,w)),values);
   }
+});
+
+test("the route confines an external checkout to draft, final and synthetic report folders", async (t) => {
+  const { GET } = await import("../app/api/study-report/route.js");
+  const workspace = path.resolve(".next");
+  await mkdir(workspace, {recursive: true});
+  const root = await mkdtemp(path.join(workspace, "report-checkout-"));
+  const saved = process.env.LGG_REPORT_ROOT;
+  t.after(async () => {
+    if (saved === undefined) delete process.env.LGG_REPORT_ROOT;
+    else process.env.LGG_REPORT_ROOT = saved;
+    await rm(root, {recursive: true, force: true});
+  });
+  process.env.LGG_REPORT_ROOT = root;
+
+  async function publish(relative, manifest = log) {
+    const dir = path.join(root, relative);
+    await mkdir(dir, {recursive: true});
+    await writeFile(path.join(dir, "report.json"), JSON.stringify(manifest));
+  }
+  async function get(query) {
+    return GET(new Request("http://localhost/api/study-report?" + new URLSearchParams(query)));
+  }
+  for (const dir of ["results", "report_final", "results/report_final", "results/real/runs"]) await publish(dir);
+  assert.deepEqual(await (await get({dataset: "real"})).json(), {bundle: null});
+  await publish("results/real/draft_review");
+  const draft = (await (await get({source: "draft"})).json()).bundle;
+  assert.equal(draft.source, "draft");
+  await publish("results/real/report_final", {...log, presets: ["final"]});
+  assert.equal((await (await get({dataset: "real"})).json()).bundle.source, "final");
+  assert.equal((await (await get({match: draft.digest})).json()).bundle.source, "draft");
+  await publish("results/synthetic", {...log, dataset: "synthetic"});
+  assert.equal((await (await get({dataset: "synthetic"})).json()).bundle.report.dataset, "synthetic");
+  assert.equal((await get({source: "../runs"})).status, 422);
+
+  process.env.LGG_REPORT_ROOT = "relative";
+  assert.equal((await get({})).status, 422);
+  process.env.LGG_REPORT_ROOT = root;
+  await t.test("rejects links in a manifest-listed table path", async (linkTest) => {
+    const other = path.join(root, "non-report-directory");
+    const link = path.join(root, "results/real/draft_review/tables");
+    await mkdir(other);
+    try {
+      await symlink(other, link, process.platform === "win32" ? "junction" : "dir");
+    } catch (error) {
+      if (error.code !== "EPERM") throw error;
+      // Restricted Windows accounts cannot create junctions. Exercise the
+      // same canonical-path comparison with the OS answer for this fixture.
+      const canonical = fs.realpath;
+      const resolver = linkTest.mock.method(fs, "realpath", name =>
+        canonical(name.startsWith(link + path.sep) ? path.join(other, path.basename(name)) : name));
+      syncBuiltinESMExports();
+      linkTest.after(() => { resolver.mock.restore(); syncBuiltinESMExports(); });
+    }
+    await writeFile(path.join(other, "metrics_comparison.csv"), fixtureTables()["tables/metrics_comparison.csv"]);
+    assert.equal((await get({source: "draft"})).status, 422);
+  });
+});
+
+test("report loading preserves HTTP status to distinguish an unreadable report from pending evidence", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({error: "Invalid or unreadable report"}, {status: 422}));
+  await assert.rejects(loadReport("real", "auto"), error => error.status === 422);
+});
+
+test("the first server render honors the initial report, pending result or HTTP failure", async () => {
+  const { register } = await import("node:module");
+  register("./jsx-loader.mjs", import.meta.url);
+  const { useReportSelection } = await import("../app/report-source.jsx");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+
+  function Selection({ initial, refreshKey = 0 }) {
+    const view = useReportSelection(refreshKey, initial);
+    return [view.activeSource ?? "-", view.loading, view.error, view.errorStatus ?? "-", view.report?.dataset ?? "-"].join("/");
+  }
+  function render(initial, refreshKey) {
+    return renderToStaticMarkup(createElement(Selection, {initial, refreshKey}));
+  }
+  const draft = {bundle: {source: "draft", report: fixtureReport()}};
+  assert.equal(render(draft), "draft/false/false/-/real");
+  assert.equal(render({bundle: null}), "-/false/false/-/-");
+  assert.equal(render({error: true, errorStatus: 422}), "-/false/true/422/-");
+  assert.equal(render(null), "-/true/false/-/-");
+  assert.equal(render(draft, 1), "-/true/false/-/-");
 });

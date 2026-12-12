@@ -16,7 +16,7 @@ function SiteTooltip({ active, payload }) {
   const { t, integer } = useLanguage();
   const site = payload?.[0]?.payload;
   if (!active || !site) return null;
-  return <div className="chart-tip"><strong>{t("Site")} {site.site} {site.low_n && <span className="low-n">{t("low n")}</span>}</strong>
+  return <div className="chart-tip"><strong>{t("TSS")} {site.site} {site.low_n && <span className="low-n">{t("low n")}</span>}</strong>
     <dl>{columns.map(([label,key])=><div key={key}><dt>{t(label)}</dt><dd>{Number.isFinite(site[key]) ? integer.format(site[key]) : "—"}</dd></div>)}</dl>
   </div>;
 }
@@ -29,7 +29,7 @@ export function SiteDistribution({ index }) {
   const sites = sortedSites(index?.sites);
   return <article className="figure-card chart-card eda-sites">
     <header className="chart-heading"><span className="instrument-icon blue"><ChartColumn size={20}/></span>
-      <div><h2>{t("Site distribution")}</h2><p>{t("Tissue source site (institution proxy)")}</p></div></header>
+      <div><h2>{t("Distribution by TSS")}</h2><p>{t("Tissue source site (TSS), an institution proxy")}</p></div></header>
     <div className="chart-switch" role="group" aria-label={t("Bar measure")}>{columns.slice(0,2).map(([label,key])=>
       <button key={key} type="button" aria-pressed={key===measure} onClick={()=>setMeasure(key)}>{t(label)}</button>)}</div>
     {sites.length ? <>
@@ -44,14 +44,14 @@ export function SiteDistribution({ index }) {
               shape={(props)=><Rectangle x={props.x} y={props.y} width={props.width} height={props.height} radius={[5,5,0,0]}
                 fill={props.payload.low_n ? "#c48819" : "#3971d8"} opacity={highlight && highlight!==props.payload.site ? 0.48 : 1}/>}/>
           </BarChart>
-        </ResponsiveContainer></div> : <Pending>{t("Site distribution is unavailable for this report.")}</Pending>}
-      <div className="table-scroll"><table><thead><tr><th>{t("Site")}</th>{columns.map(([label,key])=><th key={key}>{t(label)}</th>)}</tr></thead>
+        </ResponsiveContainer></div> : <Pending>{t("This report has no TSS distribution.")}</Pending>}
+      <div className="table-scroll"><table><thead><tr><th>{t("TSS")}</th>{columns.map(([label,key])=><th key={key}>{t(label)}</th>)}</tr></thead>
         <tbody>{sites.map((site)=><tr key={site.site} onMouseEnter={()=>setHighlight(site.site)} onMouseLeave={()=>setHighlight(null)}>
           <th scope="row">{site.site} {site.low_n && <span className="low-n">{t("low n")}</span>}</th>
           {columns.map(([,key])=><td key={key}>{Number.isFinite(site[key]) ? integer.format(site[key]) : "—"}</td>)}
         </tr>)}</tbody></table></div>
-      {sites.some((s)=>s.low_n) && <p className="table-footnote">{t("Small sites contribute to the pooled estimate. Their site summaries are descriptive.")}</p>}
-    </> : <Pending>{t("Site distribution is unavailable for this report.")}</Pending>}
+      {sites.some((s)=>s.low_n) && <p className="table-footnote">{t("Small TSS groups contribute to the pooled estimate. Their individual results are descriptive.")}</p>}
+    </> : <Pending>{t("This report has no TSS distribution.")}</Pending>}
   </article>;
 }
 
@@ -70,7 +70,7 @@ export function SliceMix({ index }) {
       <PieChart accessibilityLayer><Pie data={slices} dataKey="value" nameKey="label" innerRadius="67%" outerRadius="91%"
         startAngle={90} endAngle={-270} paddingAngle={positive && empty ? 2 : 0} stroke="none"
         onMouseEnter={(s)=>setChoice(s.payload.key)} onMouseLeave={()=>setChoice(null)} onClick={(s)=>setChoice(s.payload.key)}
-        isAnimationActive={!reduced} animationDuration={360}/>
+        isAnimationActive={!reduced} animationBegin={0} animationDuration={360}/>
         <Tooltip isAnimationActive={false} content={({active,payload})=>active && payload?.length ?
           <div className="chart-tip"><strong>{payload[0].name}</strong>{integer.format(payload[0].value)} · {percent(payload[0].value / total)}</div> : null}/>
       </PieChart></ResponsiveContainer>

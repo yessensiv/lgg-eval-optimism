@@ -20,6 +20,7 @@ test("every translated message preserves its named values", () => {
   const placeholders = (value) => [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
   for (const [source, kk, ru] of messages) {
     assert(!keys.has(source), source);
+    assert.doesNotMatch([source, kk, ru].join(" "), /\b(?:centers?|centres?|institutions)\b|центр(?!оид)|орталық|бастапқы мән|начальн\S+ значени/iu);
     keys.add(source);
     for (const [language, text] of Object.entries({ en: source, kk, ru })) {
       assert(text.trim());
@@ -27,7 +28,7 @@ test("every translated message preserves its named values", () => {
       assert.equal(translate(language, source), text);
     }
   }
-  assert.equal(translate("kk", "training sites: {sites}", { sites: "DU, EZ" }), "оқытуға кірген орталықтар: DU, EZ");
+  assert.equal(translate("kk", "training TSS codes: {sites}", { sites: "DU, EZ" }), "оқытудағы TSS кодтары: DU, EZ");
   assert.equal(translate("ru", "An unrecognised archive note."), "An unrecognised archive note.");
 });
 

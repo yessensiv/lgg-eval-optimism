@@ -6,7 +6,7 @@ export const ARCHITECTURES = {
   attention_unet: { encoder: "Five double-convolution blocks", decoder: "Four upsampling blocks", skip: "Gated concatenation",
     bias: "Decoder-conditioned spatial selection", rationale: "The encoder, decoder widths and scratch initialization match U-Net. A learned spatial gate on each skip tests the effect of filtering encoder features." },
   resnet_unet: { encoder: "ResNet-34 residual encoder", decoder: "Five upsampling blocks", skip: "Feature and input skips",
-    bias: "Residual features and transfer learning", rationale: "The residual encoder and ImageNet initialization test whether transferred features retain performance on held-out sites. This comparison changes both factors together." },
+    bias: "Residual features and transfer learning", rationale: "We compare Dice on held-out TSS groups. Both the residual encoder and ImageNet initialization change, so their contributions cannot be isolated." },
 };
 
 export function baseWidth(report) {

@@ -2,7 +2,7 @@ import { messages } from "./messages.mjs";
 
 export const LANGUAGES = { kk: "Қазақша", ru: "Русский", en: "English" };
 export const LANGUAGE_COOKIE = "lgg-language";
-export const PAGE_DESCRIPTION = "Explore evaluation optimism across MRI segmentation protocols, site audits and saved held-out predictions.";
+export const PAGE_DESCRIPTION = "Explore MRI segmentation scores across evaluation protocols, tissue source site (TSS) audits and saved test predictions.";
 
 const catalog = new Map(messages.map(([en, kk, ru]) => [en, { kk, ru }]));
 

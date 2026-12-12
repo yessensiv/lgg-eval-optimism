@@ -2,17 +2,17 @@ import { modelSeedCount, protocolDrop } from "./report.mjs";
 import { orientedContrast, PROTOCOLS } from "./study.mjs";
 
 export const SERIES = {
-  resnet_unet: "#2563EB",
-  attention_unet: "#0D9488",
-  unet: "#E11D48",
+  resnet_unet: "var(--model-resnet)",
+  attention_unet: "var(--model-attention)",
+  unet: "var(--model-unet)",
 };
 
 export const PAIRS = [
   ["A", "B", "Slice leakage"],
   ["A", "C", "Overall evaluation gap"],
-  ["B", "C", "Patient to site holdout"],
+  ["B", "C", "Patient vs TSS split"],
   ["B_matched", "B", "Sample-size control"],
-  ["B_matched", "C", "Cross-site shift"],
+  ["B_matched", "C", "Size-matched vs TSS split"],
 ];
 
 export function chartModels(report) {
@@ -49,12 +49,12 @@ export function studyHighlights(report) {
     return { value, models: observations.filter((r) => r[field] === value).map((r) => r.model) };
   }
   const complete = observations.length && observations.every((r) => Number.isFinite(r.drop));
-  let takeaway = "This study compares performance on familiar patients and on patients from a held-out site.";
+  let takeaway = "The study compares slice splits and held-out TSS groups.";
   if (complete) {
-    if (observations.every((r) => r.drop > 0)) takeaway = "Every reported model scored higher when slices could share a patient across splits than when a whole site was held out.";
-    else if (observations.every((r) => r.drop === 0)) takeaway = "Every reported model had the same average Dice under slice-level and held-out-site evaluation.";
-    else if (observations.every((r) => r.drop < 0)) takeaway = "Every reported model scored higher on the held-out site than under slice-level splitting.";
-    else takeaway = "The change from slice-level to held-out-site evaluation differed across models.";
+    if (observations.every((r) => r.drop > 0)) takeaway = "Every reported model scored higher when slices were split individually than with a held-out TSS group.";
+    else if (observations.every((r) => r.drop === 0)) takeaway = "Every reported model had equal mean Dice for slice and TSS splits.";
+    else if (observations.every((r) => r.drop < 0)) takeaway = "Every reported model had higher mean Dice for TSS splits than for slice splits.";
+    else takeaway = "The observed differences between slice and TSS splits differed across models.";
   }
   return { best: maximum("c"), leakage: maximum("leakage"), takeaway };
 }

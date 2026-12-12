@@ -7,7 +7,11 @@ export const IS_PUBLICATION = Boolean(PAGES_BASE);
 
 async function readJson(url, signal) {
   const response = await fetch(url, { signal, cache: "no-cache" });
-  if (!response.ok) throw new Error("Study resource unavailable");
+  if (!response.ok) {
+    const error = new Error("Study resource unavailable");
+    error.status = response.status;
+    throw error;
+  }
   return response.json();
 }
 

@@ -1,0 +1,81 @@
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #090A0D;
+  --surface: #111318;
+  --raised: #161922;
+  --ink: #FAFAFC;
+  --muted: #9AA4B2;
+  --utility: #636E7B;
+  --line: rgba(255, 255, 255, .10);
+  --line-strong: rgba(255, 255, 255, .22);
+  --model-unet: #38BDF8;
+  --model-attention: #F59E0B;
+  --model-resnet: #34D399;
+  --gap-color: #FB7185;
+  --sans: var(--font-display);
+  --serif: var(--font-display);
+  --display: var(--font-display);
+  --mono: var(--font-mono);
+  --secondary: var(--muted);
+  --accent: var(--ink);
+  --accent-dark: var(--ink);
+  --accent-pale: var(--raised);
+  --error-ink: var(--ink);
+  --error-bg: var(--raised);
+  --radius: 4px;
+  --shadow: none;
+  --ease-enter: cubic-bezier(.2, .8, .2, 1);
+  --ease-shift: cubic-bezier(.4, 0, .2, 1);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --paper: #FFFFFF;
+  --surface: #F6F8FA;
+  --raised: #EBEFF4;
+  --ink: #0A0D12;
+  --muted: #4C5868;
+  --utility: #636E7B;
+  --line: #DDE3EC;
+  --line-strong: #ABB6C4;
+  --model-unet: #0284C7;
+  --model-attention: #B45309;
+  --model-resnet: #059669;
+  --gap-color: #E11D48;
+}
+
+html { scroll-padding-top: 18px; }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); }
+.study-shell { font-variant-numeric: tabular-nums; }
+.study-shell :is(button, a, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+[data-model="unet"] { --model-color: var(--model-unet); }
+[data-model="attention_unet"] { --model-color: var(--model-attention); }
+[data-model="resnet_unet"] { --model-color: var(--model-resnet); }
+
+@media (prefers-reduced-motion: reduce) {
+  .study-shell *, .study-shell *::before, .study-shell *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}
+@media print {
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --paper: white;
+    --surface: white;
+    --raised: #f2f3f5;
+    --ink: #101216;
+    --muted: #3e4650;
+    --utility: #535d68;
+    --line: #b5bbc3;
+    --line-strong: #79838e;
+    --model-unet: #0284C7;
+    --model-attention: #B45309;
+    --model-resnet: #059669;
+    --gap-color: #E11D48;
+  }
+}

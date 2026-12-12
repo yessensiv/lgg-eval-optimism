@@ -1,5 +1,6 @@
 "use client";
 
+import { validSeed } from "../lib/overview-data.mjs";
 import { useState } from "react";
 import { PROTOCOLS, exampleSelection } from "../lib/study.mjs";
 import { exampleImage, IS_PUBLICATION } from "../lib/publication.mjs";
@@ -55,6 +56,7 @@ export function FoldViewer({ dataset, model, refreshKey }) {
         <option value="compare">{t("Compare all views")}</option>
       </select></label>
     </div>
+    {resource.error && <a className="lab-recover" href="#workspace">{t("Start with a saved example")} →</a>}
     <div className="film" aria-busy={Boolean(resource.loading)}>
       {sample ? <Images sample={sample} view={view} dataset={dataset}/> :
         <div className="film-empty"><Icon name="scan" size={38}/><span role="status">
@@ -67,9 +69,9 @@ export function FoldViewer({ dataset, model, refreshKey }) {
         {Object.entries({ agreement: "Overlap", extra: "False positive", missed: "False negative" }).map(([k, label]) =>
           <span key={k}><i style={{ background: sample.colors[k] }}/>{t(label)}</span>)}
       </div>}
-      <div className="case-readout">{sample.patient && <strong>{sample.patient}</strong>}<span>{t("Site")} {sample.site}</span>
+      <div className="case-readout">{sample.patient && <strong>{sample.patient}</strong>}<span>{t("TSS")} {sample.site}</span>
         <span>{t("Slice")} {integer.format(sample.slice)}</span><ProtocolLabel name={sample.protocol}/></div>
-      <div className="case-readout secondary"><ModelLabel name={sample.model}/><span>{t("Seed {seed} · fold {fold}", { seed: sample.seed, fold: sample.fold })}</span></div>
+      <div className="case-readout secondary"><ModelLabel name={sample.model}/><span>{validSeed(sample.seed) ? t("seed {seed} · fold {fold}", sample) : t("Fold {fold}", sample)}</span></div>
       <div className="selection-note"><strong>{t("Example selection")}</strong><p>{t(exampleSelection(resource.data.note))}</p></div>
       <details className="case-source"><summary>{t("Source verification")}</summary>
         <p>{t("The run record, sample list, prediction table and saved mask match their recorded SHA-256 checksums. The displayed masks reproduce the recorded pixel counts and slice-level Dice.")}</p>

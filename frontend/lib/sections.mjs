@@ -1,9 +1,13 @@
 export const SECTIONS = [
-  ["evaluation", "Model Evaluation"], ["data", "Data Prep & EDA"], ["architectures", "Model Architectures"],
-  ["rationale", "Why These 3 Models"], ["code", "Code Explorer"], ["report", "Report & Export"],
+  ["evaluation", "overview", "Overview"],
+  ["data", "data", "Data & EDA"],
+  ["architectures", "architectures", "Architectures"],
+  ["rationale", "rationale", "Model rationale"],
+  ["code", "code", "Code Explorer"],
+  ["report", "report", "Report & Export"],
 ];
 
 export function sectionFromHash(hash) {
   const key = hash.replace(/^#/, "").split("?")[0];
-  return SECTIONS.some(([id]) => id === key) ? key : "evaluation";
+  return SECTIONS.find(([id, anchor]) => id === key || anchor === key)?.[0] || "evaluation";
 }
