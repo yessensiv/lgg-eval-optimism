@@ -1,14 +1,43 @@
 "use client";
 
+import { validSeed } from "../lib/overview-data.mjs";
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ImageUp, Image as ImageIcon, Layers3, ScanLine } from "lucide-react";
 import { MODEL_NAMES, validateFile } from "../lib/api.mjs";
 import { checkpointSites, runSliceModels, uploadWarnings, weightLabel } from "../lib/predictions.mjs";
 import { MODELS as LABELS } from "../lib/study.mjs";
 import Icon from "./ui-icon";
+import { IS_PUBLICATION } from "../lib/publication.mjs";
+import { archiveCases } from "../lib/archive-cases.mjs";
+import { Examples, UploadAvailability, SliceViewer } from "./slice-viewer";
 import { useLanguage } from "./language";
 import { ModelLabel, useDashboardRecords } from "./study-ui";
 
-const VIEWS = { original: "Original", mask: "Mask", overlay: "Overlay" };
+const VIEWS = { compare:"All views", original:"Original", mask:"Mask", overlay:"Overlay" };
+const FRAME_ICONS = { original:ImageIcon, mask:ScanLine, overlay:Layers3 };
+
+export function ScanFrames({ view, images, original, opacity, file, model, pending, onFocusView, onPreviewError }) {
+  const { t } = useLanguage();
+  const views = view === "compare" ? ["original","mask","overlay"] : [view];
+  return <div className="scan-frames" data-count={views.length} aria-busy={pending}>
+    {views.map((key)=>{
+      const Glyph = FRAME_ICONS[key];
+      const src = key === "original" ? original : images?.[key];
+      return <figure className="scan-frame" key={key}>
+        <figcaption><Glyph size={14}/>{t(VIEWS[key])}</figcaption>
+        {src ? <button type="button" className="scan-image" aria-label={view === "compare" ? t("Focus {view}",{view:t(VIEWS[key])}) : t("All views")}
+          onClick={()=>onFocusView(view === "compare" ? key : "compare")}>
+          <img src={key === "overlay" ? original : src}
+            alt={key === "mask" ? t("Binary mask from {model}",{model:LABELS[model]}) : t("Uploaded MRI slice")}
+            onError={key === "original" ? onPreviewError : undefined}/>
+          {key === "overlay" && <img className="contour-layer" src={src} style={{opacity:opacity/100}}
+            alt={t("Segmentation contour from {model}",{model:LABELS[model]})}/>}
+        </button> : <div className="waiting-scan"><Glyph size={24}/><span>{t(pending ? "Segmenting…" : key === "original"
+          ? file ? "Run segmentation to preview this file." : "No MRI slice loaded" : "Awaiting segmentation")}</span></div>}
+      </figure>;
+    })}
+  </div>;
+}
 
 function WeightBadge({ meta, model }) {
   const { t, language, decimal } = useLanguage();
@@ -16,10 +45,10 @@ function WeightBadge({ meta, model }) {
   if (!meta) return null;
   const sites = checkpointSites(meta, records?.folds[model], model);
   return <span className="dataset-badge" data-dataset={meta.dataset}
-    title={meta.purpose === "evaluation" ? `${meta.preset} · ${t("Seed {seed} · Validation threshold {threshold}", { seed: meta.seed, threshold: decimal.format(meta.threshold) })}` : undefined}>
+    title={meta.purpose === "evaluation" ? `${meta.preset} · ${t(validSeed(meta.seed) ? "seed {seed} · Validation threshold {threshold}" : "Validation threshold {threshold}", { seed: meta.seed, threshold: decimal.format(meta.threshold) })}` : undefined}>
     <strong>{weightLabel(meta, language)}</strong>
-    <span>{t("training sites: {sites}", { sites: t(sites.training) })}</span>
-    <span>{t("held-out site: {site}", { site: t(sites.heldOut) })}</span>
+    <span>{t("training TSS codes: {sites}", { sites: t(sites.training) })}</span>
+    <span>{t("held-out TSS: {site}", { site: t(sites.heldOut) })}</span>
   </span>;
 }
 
@@ -38,7 +67,7 @@ function Measurements({ result }) {
           <strong>{number.format(area_px)} <small>{t("px")}</small></strong></div>
         <div className="metric-card" title={t("Share of nonzero image pixels covered by the predicted mask")}><span>{t("Foreground covered")}</span>
           <strong>{percent(percent_of_brain / 100)}</strong></div>
-        <div className="metric-card"><span>{t("Centroid (x, y)")}</span>
+        <div className="metric-card"><span>{t("Mask centroid (x, y)")}</span>
           <strong>{area_px ? <>{number.format(centroid.x)}{pairSeparator}{number.format(centroid.y)} <small>{t("px")}</small></> : t("No mask pixels")}</strong></div>
       </div>
     </section>
@@ -50,7 +79,7 @@ function Comparison({ runs, selected, selectModel }) {
   return (
     <section className="comparison-section" aria-labelledby="comparison-heading">
       <div className="section-heading"><h2 id="comparison-heading">{t("Model comparison")}</h2>
-        <span className="section-context"><span className="contour-key"/> {t("Predicted contours")}</span>
+        <span className="section-context">{t("Model mask")}</span>
       </div>
       <div className="comparison-grid">
         {MODEL_NAMES.map((model) => {
@@ -58,11 +87,11 @@ function Comparison({ runs, selected, selectModel }) {
           return (
             <article className="comparison-card" key={model} data-selected={selected === model}>
               <div className="comparison-title"><h3><ModelLabel name={model}/></h3>
-                <WeightBadge meta={run?.result} model={model}/>
+                {run?.result && <details><summary>{t("Model details")}</summary><WeightBadge meta={run.result} model={model}/></details>}
               </div>
               {run?.result ? <>
-                <img className="comparison-image" src={run.images.overlay}
-                  alt={t("Predicted contour from {model}", { model: LABELS[model] })} />
+                <img className="comparison-image" src={run.images.mask}
+                  alt={t("Binary mask from {model}", { model: LABELS[model] })} />
                 <div className="comparison-meta">
                   <span>{t("Mask area")}</span><strong>{number.format(run.result.analytics.area_px)} {t("px")}</strong>
                 </div>
@@ -79,20 +108,28 @@ function Comparison({ runs, selected, selectModel }) {
   );
 }
 
-export default function UploadWorkspace({ health }) {
-  const { t, diagnostic, decimal, percent } = useLanguage();
+export default function UploadWorkspace({ health, retry }) {
+  const { t, diagnostic, decimal, language } = useLanguage();
+  const [example, setExample] = useState(true);
+  const [sample, setSample] = useState(archiveCases[0]);
+  const [exampleModel, setExampleModel] = useState("unet");
+  const [sampleView, setSampleView] = useState("wipe");
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [fileError, setFileError] = useState("");
   const [selected, setSelected] = useState("unet");
-  const [view, setView] = useState("original");
-  const [opacity, setOpacity] = useState(100);
+  const [exampleOpacity, setExampleOpacity] = useState(85);
   const [runs, setRuns] = useState({});
   const [comparison, setComparison] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
   const viewerRef = useRef(null);
+  const comparing = useRef(null);
+  function revealScan() {
+    if (window.matchMedia("(max-width:855px)").matches)
+      viewerRef.current?.scrollIntoView({block:"start"});
+  }
   const active = useRef(null);
   const dragDepth = useRef(0);
 
@@ -120,8 +157,7 @@ export default function UploadWorkspace({ health }) {
     setBusy(false);
     setComparison(false);
     setFile(candidate);
-    setView("original");
-    setOpacity(100);
+    dragDepth.current = 0; setDragging(false);
     const browserReadable = candidate && (
       /^image\/(png|jpeg)$/i.test(candidate.type) || /\.(png|jpe?g)$/i.test(candidate.name)
     );
@@ -148,7 +184,6 @@ export default function UploadWorkspace({ health }) {
     active.current = controller;
     setBusy(true);
     if (compare) setComparison(true);
-    setView("overlay");
     await runSliceModels(file, names, {
       loaded, cached: compare ? runs : {}, inventory, unavailable: health.data.unavailable_models, signal: controller.signal,
       onChange: (name, state) => setRuns((current) => ({ ...current, [name]: state })),
@@ -156,121 +191,101 @@ export default function UploadWorkspace({ health }) {
     if (active.current === controller) {
       active.current = null;
       setBusy(false);
+      if (compare) comparing.current?.scrollIntoView({block:"start"});
+      else revealScan();
     }
   }
 
   const original = images?.original || preview;
-  const displayedView = result ? view : "original";
+  const showing = example ? sample : null;
+  const visibleView = example ? sampleView : result ? "mask" : "original";
+  const instructions = {
+    grid:"Compare views of the same slice. Zoom and drag any view to move them together.",
+    errors:"Point to a pixel or focus the image and use the arrow keys. The white outline marks the reference.",
+    wipe:"Move the divider to see what the model marked. Switch models to compare their masks on the same slice.",
+    mask:"White pixels belong to the predicted mask. Black pixels are outside it.",
+    original:"Show the scan without markings.",
+    reference:"The white outline follows the reference annotation from the dataset.",
+    overlay:"The white line outlines the reference. The coloured area shows what the selected model predicted."
+  };
+  const selectExample = next => {
+    setSample(next);
+    setExampleOpacity(85);
+    revealScan();
+  };
 
-  return (
-    <section id="workspace" className="workspace-section" aria-labelledby="workspace-title">
-      <div className="section-intro"><div>
-        <p className="kicker">{t("Single-slice inference")}</p>
-        <h2 id="workspace-title">{t("Segmentation workspace")}</h2>
-      </div><p>{t("Upload an MRI slice to inspect a predicted mask or compare model contours.")}</p></div>
-        <div className="workspace-grid">
-          <aside className="sidebar">
-            <section className="upload-panel panel" aria-labelledby="input-heading">
-              <div className="panel-heading"><h2 id="input-heading">{t("Slice input")}</h2><Icon name="file"/></div>
-              <input className="sr-only" type="file" ref={inputRef} tabIndex={-1}
-                aria-label={t("Choose a PNG, JPEG or TIFF slice")}
-                accept="image/png,image/jpeg,image/tiff,.png,.jpg,.jpeg,.tif,.tiff"
-                onChange={(event) => { receiveFiles(event.target.files); event.target.value = ""; }}/>
-              <button type="button" className="dropzone" data-dragging={dragging}
-                onClick={() => inputRef.current?.click()}
-                onDragEnter={(e) => { e.preventDefault(); dragDepth.current++; setDragging(true); }}
-                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
-                onDragLeave={(e) => { e.preventDefault(); if (--dragDepth.current <= 0) setDragging(false); }}
-                onDrop={(e) => {
-                  e.preventDefault(); dragDepth.current = 0; setDragging(false); receiveFiles(e.dataTransfer.files);
-                }}>
-                <span className="upload-icon"><Icon name="upload" size={25}/></span>
-                <strong>{t(dragging ? "Drop to upload" : file ? "Replace slice" : "Drop an MRI slice")}</strong>
-                <span>{t("or")} <span className="browse-link">{t("browse files")}</span></span>
-              </button>
-              <p className="file-hint">{t("PNG, JPEG or TIFF · Up to 10 MiB")}</p>
-              {file && <div className="file-summary"><Icon name="file" size={16}/>
-                <span className="file-name" title={file.name}>{file.name}</span><button className="icon-button" type="button"
-                  aria-label={t("Remove selected slice")} onClick={() => chooseFile(null)}><Icon name="remove" size={15}/></button>
-              </div>}
-              {fileError && <p className="inline-error" role="alert">{diagnostic(fileError)}</p>}
-              {uploadWarnings(runs).map((warning) => {
-                const message = diagnostic(warning);
-                return <div className="inference-warning" role="status" key={warning}><Icon name="info" size={16}/>
-                  <div>{message}{message !== warning && <details><summary>{t("Original API warning")}</summary>
-                    <p lang="en">{warning}</p></details>}</div>
-                </div>;
-              })}
-              <div className="model-controls">
-                <label htmlFor="model-select">{t("Segmentation model")}</label>
-                <select id="model-select" className="model-select" value={selected}
-                  onChange={(e) => setSelected(e.target.value)}>
-                  {MODEL_NAMES.map((name) => <option key={name} value={name}>{LABELS[name]}</option>)}
-                </select>
-                <WeightBadge meta={meta} model={selected}/>
-                {meta?.purpose === "evaluation" && <p className="model-provenance">{t("Seed {seed} · Validation threshold {threshold}", { seed: meta.seed, threshold: decimal.format(meta.threshold) })}</p>}
-                {meta?.dataset === "synthetic" && <p className="model-provenance">{t("Trained on artificial images. A real MRI may produce an inaccurate contour.")}</p>}
-                {health.error ? <p role="status" className="inline-error">{diagnostic(health.error)}</p>
-                  : health.data && !loaded.includes(selected)
-                    ? <p className="model-status" role="status">{diagnostic(health.data.unavailable_models?.[selected] || "Checkpoint unavailable.")}</p>
-                    : null}
-              </div>
-              <button type="button" className="primary-button" disabled={!file || !loaded.includes(selected) || busy}
-                onClick={() => runModels(false)}>
-                <Icon name="play" size={15}/>{t(runs[selected]?.pending ? "Segmenting…" : "Run segmentation")}
-              </button>
-              <button type="button" className="compare-button" disabled={!file || !loaded.length || busy}
-                onClick={() => runModels(true)}><Icon name="compare" size={17}/>{t("Compare all models")}</button>
-            </section>
-          </aside>
-          <div className="viewer-column">
-            <section className="viewer-panel panel" aria-labelledby="viewer-heading">
-              <div className="panel-heading viewer-toolbar"><h2 id="viewer-heading" ref={viewerRef} tabIndex={-1}>
-                <Icon name="scan" size={19}/> {t("Scan viewer")}</h2>
-                <div className="view-tabs" role="group" aria-label={t("Uploaded slice view")}>
-                  {Object.entries(VIEWS).map(([key, label]) => <button key={key} type="button"
-                    aria-pressed={displayedView === key} disabled={key !== "original" && !result}
-                    onClick={() => setView(key)}>{t(label)}</button>)}
-                </div>
-              </div>
-              <div className="image-stage" aria-busy={Boolean(runs[selected]?.pending)}>
-                {original ? <div className="viewer-image-stack">
-                  <img className="viewer-base" src={displayedView === "mask" ? images.mask : original}
-                    alt={displayedView === "mask" ? t("Binary mask from {model}", { model: LABELS[selected] }) : t("Uploaded MRI slice")}
-                    onError={() => { if (!result && preview) setPreview(""); }}/>
-                  {displayedView === "overlay" && <img className="viewer-layer"
-                    src={images.overlay} style={{ opacity: opacity / 100 }}
-                    alt={t("Segmentation contour from {model}", { model: LABELS[selected] })}/>}
-                </div> : <div className="empty-view"><span className="empty-view-icon"><Icon name="scan" size={44}/></span>
-                  <h3>{t(file ? "Slice selected" : "No MRI slice loaded")}</h3>
-                  <p>{t(file ? "Run segmentation to preview this file." : "Choose a PNG, JPEG, or TIFF to get started.")}</p>
-                </div>}
-              </div>
-              <div className="viewer-footer">
-                <div className="viewer-details">
-                  <span className="viewer-caption"><Icon name="crosshair" size={15}/>
-                  {result ? `${result.width} × ${result.height} ${t("px")} · ${LABELS[selected]}`
-                    : file ? file.name : t("Native slice view")}</span>
-                  <WeightBadge meta={result} model={result?.model}/>
-                  {result && displayedView === "overlay" && <span className="contour-legend">
-                    <span className="contour-key"/> {t("Predicted contour")}
-                  </span>}
-                </div>
-                {result && displayedView === "overlay" && <label className="opacity-control">
-                  {t("Opacity")} <input type="range" aria-label={t("Contour opacity")} min={0} max={100}
-                    value={opacity} onChange={(e) => setOpacity(Number(e.target.value))}/><output>{percent(opacity / 100)}</output>
-                </label>}
-              </div>
-              {runs[selected]?.pending && <p className="viewer-status" role="status">{t("Running {model}…", { model: LABELS[selected] })}</p>}
-              {currentError && <p className="inline-error" role="alert">{diagnostic(currentError)}</p>}
-            </section>
-            <Measurements result={result}/>
+  return <section id="workspace" className="lab" aria-labelledby="workspace-title">
+    <header className="lab-head">
+      <h1 id="workspace-title">{t("MRI segmentation")}</h1>
+      {!IS_PUBLICATION && <div className="lab-modes" role="group" aria-label={t("Slice input")}>
+        <button type="button" aria-pressed={example} onClick={()=>setExample(true)}><Layers3 size={16}/>{t("Saved examples")}</button>
+        <button type="button" aria-pressed={!example} onClick={()=>setExample(false)}><ImageUp size={16}/>{t("Your scan")}</button>
+      </div>}
+    </header>
+    <p className="lab-deck">{t(example ? instructions[sampleView] :
+        "Choose one anonymized MRI slice. The image is sent to the study server only when you run a model.")}</p>
+    <div className="lab-layout" data-example={example}>
+      <SliceViewer key={example?sample.original:"upload"} sample={showing} original={example ? null : original}
+        model={example ? exampleModel : selected} images={example?null:images} file={example?null:file} result={example?null:result}
+        view={visibleView} onView={setSampleView} opacity={exampleOpacity} onOpacity={setExampleOpacity}
+        viewerRef={viewerRef} pending={!example && Object.values(runs).some(run=>run.pending)} onPick={()=>inputRef.current?.click()}
+        onPreviewError={()=>{if(!result && preview)setPreview("");}}/>
+      <aside className="lab-panel" key={example?"saved":"new"}>
+        {example ? <>
+          <Examples served={loaded.includes(exampleModel) ? inventory?.[exampleModel] : null} sample={sample} onSample={selectExample} model={exampleModel}
+            onModel={name=>{setExampleModel(name);revealScan();if(["original","reference"].includes(sampleView))setSampleView("overlay");}}/>
+          {IS_PUBLICATION && <UploadAvailability/>}
+        </> : <>
+          <div className="lab-step"><span>01</span><h2>{t("Slice input")}</h2></div>
+          <p id="ea-upload-note">{t("Error analysis requires a reference mask. For uploads, only the prediction is available.")}</p>
+          <input className="sr-only" type="file" ref={inputRef} tabIndex={-1}
+            aria-label={t("Choose a PNG, JPEG or TIFF slice")} accept="image/png,image/jpeg,image/tiff,.png,.jpg,.jpeg,.tif,.tiff"
+            onChange={e=>{receiveFiles(e.target.files);e.target.value="";}}/>
+          <button type="button" className="lab-drop" data-dragging={dragging} onClick={()=>inputRef.current?.click()}
+            onDragEnter={e=>{e.preventDefault(); dragDepth.current++; setDragging(true);}}
+            onDragOver={e=>{e.preventDefault(); e.dataTransfer.dropEffect="copy";}}
+            onDragLeave={e=>{e.preventDefault();if(--dragDepth.current<=0)setDragging(false);}}
+            onDrop={e=>{e.preventDefault();dragDepth.current=0;setDragging(false);receiveFiles(e.dataTransfer.files);}}>
+            <ImageUp size={23}/>
+            <strong>{t(dragging ? "Drop to upload" : file ? "Replace slice" : "Select an image or drop it here")}</strong>
+            {t("PNG, JPEG or TIFF · Up to 10 MiB")}
+          </button>
+          {file && <div className="lab-file"><span>{file.name}</span><button type="button"
+            aria-label={t("Remove selected slice")} onClick={()=>chooseFile(null)}>×</button></div>}
+          {fileError && <p role="alert">{diagnostic(fileError)}</p>}
+          <div className="lab-step"><span>02</span><h2><label htmlFor="model-select">{t("Choose a model")}</label></h2></div>
+          <div className="lab-select">
+            <select id="model-select" value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}>
+              {MODEL_NAMES.map(name=><option key={name} value={name}>{LABELS[name]}</option>)}
+            </select>
+            <ChevronDown aria-hidden="true" size={17}/>
           </div>
-        </div>
-        {comparison && <Comparison runs={runs} selected={selected} selectModel={(name) => {
-          setSelected(name); setView("overlay");
-          viewerRef.current?.focus();
-        }}/>}
-    </section>
-  );
+          <UploadAvailability health={health} retry={retry}/>
+          {meta?.purpose==="demo" && <p>{weightLabel(meta,language)}</p>}
+          {meta?.dataset==="synthetic" && <p>{t("Trained on artificial images. A real MRI may produce an inaccurate contour.")}</p>}
+          {health.data && !loaded.includes(selected) && <p role="status">{diagnostic(health.data.unavailable_models?.[selected] || "Checkpoint unavailable.")}</p>}
+          {health.data && <>
+            <button className="lab-process" type="button" disabled={!file || !loaded.includes(selected) || busy}
+              onClick={()=>runModels(false)}><ScanLine size={18}/>{t(runs[selected]?.pending?"Segmenting…":"Run segmentation")}</button>
+            <button className="lab-compare" type="button" disabled={!file || !loaded.length || busy}
+              onClick={()=>runModels(true)}>{t("Compare all models")} →</button>
+          </>}
+          {currentError && <p role="alert">{diagnostic(currentError)}</p>}
+          {uploadWarnings(runs).map(warning=><div role="status" key={warning}>
+            <p>{diagnostic(warning)}</p>{diagnostic(warning)!==warning && <details><summary>{t("Original API warning")}</summary><p lang="en">{warning}</p></details>}
+          </div>)}
+          {result && <><div className="lab-step"><span>03</span><h2>{t("Check the result")}</h2></div>
+            <p>{t("White pixels show the prediction. Without a reference mask, slice-level Dice is unavailable.")}</p></>}
+          {meta && <details><summary>{t("Model details")}</summary><WeightBadge meta={result||meta} model={selected}/>
+            {meta.purpose==="evaluation" && <p>{t(validSeed(meta.seed) ? "seed {seed} · Validation threshold {threshold}" : "Validation threshold {threshold}", {seed:meta.seed,threshold:decimal.format(meta.threshold)})}</p>}
+          </details>}
+        </>}
+      </aside>
+    </div>
+    {example && visibleView!=="errors" && <p className="lab-note">{t("The mask shows the pixels selected by the model. The reference is the annotation supplied with the MRI.")}</p>}
+    {!example && <Measurements result={result}/>}
+    {!example && comparison && <div ref={comparing}><Comparison runs={runs} selected={selected} selectModel={name=>{
+      setSelected(name);viewerRef.current?.focus();
+    }}/></div>}
+  </section>;
 }

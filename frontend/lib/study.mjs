@@ -9,23 +9,34 @@ export const MODELS = {
 export const PROTOCOLS = [
   { key: "A", label: "Slice split", detail: "Slices from the same patient can cross folds." },
   { key: "B", label: "Patient split", detail: "Patients are held out within the pooled cohort." },
-  { key: "B_matched", label: "Size-matched", detail: "Patient counts match the site-held-out folds." },
-  { key: "C", label: "Site held out", detail: "One tissue source site (institution proxy) is held out per fold." },
+  { key: "B_matched", label: "Size-matched", detail: "Patient counts match each TSS holdout fold." },
+  { key: "C", label: "TSS holdout", detail: "Each fold holds out one tissue source site (TSS), an institution proxy." },
 ];
 
 export const CONTRASTS = [
   ["A", "B", "Slice leakage"],
   ["B", "B_matched", "Sample-size control"],
-  ["B_matched", "C", "Cross-site shift"],
+  ["B_matched", "C", "Size-matched vs TSS split"],
 ];
 
+// The study uses decimal commas and grouped Latin digits in Kazakh. Some
+// browsers lack Kazakh ICU data and silently fall back to English at hydration.
+export const studyNumberLocale = language => language === "kk" ? "ru-RU" : language;
+
+export const P_DISPLAY_LIMIT = 0.0001;
+
+export function formatProbability(value, format) {
+  if (!Number.isFinite(value) || value < 0 || value > 1) return "—";
+  return value < P_DISPLAY_LIMIT ? "< " + format(P_DISPLAY_LIMIT) : format(value);
+}
+
 export function studyFormats(language) {
-  const format = (options) => new Intl.NumberFormat(language, options);
+  const format = (options) => new Intl.NumberFormat(studyNumberLocale(language), options);
   const integer = format({ maximumFractionDigits: 0 });
   const number = format({ maximumFractionDigits: 1 });
   const decimal = format({ maximumSignificantDigits: 15, useGrouping: false });
   const fixed = format({ minimumFractionDigits: 3, maximumFractionDigits: 3 });
-  const mantissa = format({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const signedPoints = format({ minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
   const percentage = format({ style: "percent", maximumFractionDigits: 1 });
   const floorBound = format({ maximumSignificantDigits: 6, roundingMode: "ceil", useGrouping: false });
   const pDigits = format({ maximumSignificantDigits: 8, useGrouping: false });
@@ -33,11 +44,8 @@ export function studyFormats(language) {
   const score = (value) => Number.isFinite(value) ? fixed.format(value) : "—";
   const percent = (value) => Number.isFinite(value) ? percentage.format(value) : "—";
   const signed = (value) => Number.isFinite(value) && value > 0 ? "+" + score(value) : score(value);
-  function probability(value) {
-    if (!(value > 0 && value < 0.001)) return score(value);
-    const [coefficient, exponent] = value.toExponential(2).split("e");
-    return `${mantissa.format(Number(coefficient))}e${exponent}`;
-  }
+  const points = (value) => Number.isFinite(value) ? signedPoints.format(value).replace(/^-/, "−") : "—";
+  const probability = (value) => formatProbability(value, value < 0.001 ? pDigits.format : score);
   function permutationProbability(value, permutations, familySize) {
     if (!Number.isFinite(value)) return "—";
     if (!Number.isSafeInteger(permutations) || permutations < 1 || !Number.isSafeInteger(familySize) || familySize < 1) {
@@ -45,17 +53,17 @@ export function studyFormats(language) {
     }
     const floor = Math.min(1, familySize / (permutations + 1));
     if (Math.abs(value - floor) <= 4 * Number.EPSILON * floor) {
-      return floor < 0.001 ? "< " + score(0.001)
+      return floor < P_DISPLAY_LIMIT ? probability(floor)
         : translate(language, "≤ {value} (permutation floor)", { value: floorBound.format(floor) });
     }
     if (value < floor) return translate(language, "Inconsistent with permutation count");
-    return pDigits.format(value);
+    return formatProbability(value, pDigits.format);
   }
   function date(value) {
     const parsed = new Date(value);
     return Number.isFinite(parsed.getTime()) ? calendar.format(parsed) : value;
   }
-  return { integer, number, decimal, score, percent, signed, probability, permutationProbability, date,
+  return { integer, number, decimal, score, percent, signed, points, probability, permutationProbability, date,
     pairSeparator: language === "en" ? ", " : "; " };
 }
 

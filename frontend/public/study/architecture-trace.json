@@ -1,0 +1,1802 @@
+{
+  "report": "draft_stage1",
+  "reportSha256": "ee8ae91bff2171e9af77acabc3089ddbae0da196d897cf1e10c3dd9cf798b2bb",
+  "state": "draft",
+  "modelCodeGitHash": "115173813a2a051cd184c82d36e6b069be95d164",
+  "sourceSha256": {
+    "__init__.py": "ea7884d00e1778a12e6a62bfb65762309709024bc44629da63c048a991171ea7",
+    "unet.py": "dfe2cb3d183f3968d58128754f04718ecd99d0edf116112e4008107093243f87",
+    "attention_unet.py": "d0b5477629062fcce543e7efe12571e110fba4fa6a5c507d709de7592c9fba2c",
+    "resnet_unet.py": "4f63b903dd7d2b71e4a9dbcbcf919214716bb30ef75586309e0221d0eb86a714"
+  },
+  "manifestSha256": "0585c6513a9b654398d7e30ed393a8a9f3da9d426e7ff7edb0f44333ee650cd8",
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "segmentation-models-pytorch": "0.6.0"
+  },
+  "input": [
+    1,
+    3,
+    256,
+    256
+  ],
+  "models": {
+    "unet": {
+      "stages": [
+        {
+          "id": "I",
+          "role": "input",
+          "inputs": [
+            {
+              "source": "MRI",
+              "shape": [
+                3,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            3,
+            256,
+            256
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "E1",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "I",
+              "shape": [
+                3,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 5928,
+          "module": "encoder.0"
+        },
+        {
+          "id": "E2",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E1",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 31296,
+          "module": "encoder.1",
+          "pooled": [
+            24,
+            128,
+            128
+          ]
+        },
+        {
+          "id": "E3",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E2",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 124800,
+          "module": "encoder.2",
+          "pooled": [
+            48,
+            64,
+            64
+          ]
+        },
+        {
+          "id": "E4",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E3",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 498432,
+          "module": "encoder.3",
+          "pooled": [
+            96,
+            32,
+            32
+          ]
+        },
+        {
+          "id": "B",
+          "role": "bottleneck",
+          "inputs": [
+            {
+              "source": "E4",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            384,
+            16,
+            16
+          ],
+          "parameters": 1992192,
+          "module": "encoder.4",
+          "pooled": [
+            192,
+            16,
+            16
+          ]
+        },
+        {
+          "id": "U1",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "B",
+              "shape": [
+                384,
+                16,
+                16
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 73920,
+          "module": "decoder.0.project",
+          "projected": [
+            192,
+            16,
+            16
+          ]
+        },
+        {
+          "id": "S1",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E4",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D1",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U1",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            },
+            {
+              "source": "S1",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 996096,
+          "module": "decoder.0.fuse",
+          "merged": [
+            384,
+            32,
+            32
+          ],
+          "blockParameters": 1070016
+        },
+        {
+          "id": "U2",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D1",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 18528,
+          "module": "decoder.1.project",
+          "projected": [
+            96,
+            32,
+            32
+          ]
+        },
+        {
+          "id": "S2",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E3",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D2",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U2",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            },
+            {
+              "source": "S2",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 249216,
+          "module": "decoder.1.fuse",
+          "merged": [
+            192,
+            64,
+            64
+          ],
+          "blockParameters": 267744
+        },
+        {
+          "id": "U3",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D2",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 4656,
+          "module": "decoder.2.project",
+          "projected": [
+            48,
+            64,
+            64
+          ]
+        },
+        {
+          "id": "S3",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E2",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D3",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U3",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            },
+            {
+              "source": "S3",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 62400,
+          "module": "decoder.2.fuse",
+          "merged": [
+            96,
+            128,
+            128
+          ],
+          "blockParameters": 67056
+        },
+        {
+          "id": "U4",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D3",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 1176,
+          "module": "decoder.3.project",
+          "projected": [
+            24,
+            128,
+            128
+          ]
+        },
+        {
+          "id": "S4",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E1",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D4",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U4",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            },
+            {
+              "source": "S4",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 15648,
+          "module": "decoder.3.fuse",
+          "merged": [
+            48,
+            256,
+            256
+          ],
+          "blockParameters": 16824
+        },
+        {
+          "id": "O",
+          "role": "output",
+          "inputs": [
+            {
+              "source": "D4",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            1,
+            256,
+            256
+          ],
+          "parameters": 25,
+          "module": "head"
+        }
+      ],
+      "skips": [
+        {
+          "source": "E4",
+          "skip": "S1",
+          "gate": null,
+          "target": "D1"
+        },
+        {
+          "source": "E3",
+          "skip": "S2",
+          "gate": null,
+          "target": "D2"
+        },
+        {
+          "source": "E2",
+          "skip": "S3",
+          "gate": null,
+          "target": "D3"
+        },
+        {
+          "source": "E1",
+          "skip": "S4",
+          "gate": null,
+          "target": "D4"
+        }
+      ],
+      "total": 4074313,
+      "trainable": 4074313,
+      "seed": 42,
+      "encoderWeightsUsed": null
+    },
+    "attention_unet": {
+      "stages": [
+        {
+          "id": "I",
+          "role": "input",
+          "inputs": [
+            {
+              "source": "MRI",
+              "shape": [
+                3,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            3,
+            256,
+            256
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "E1",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "I",
+              "shape": [
+                3,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 5928,
+          "module": "encoder.0"
+        },
+        {
+          "id": "E2",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E1",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 31296,
+          "module": "encoder.1",
+          "pooled": [
+            24,
+            128,
+            128
+          ]
+        },
+        {
+          "id": "E3",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E2",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 124800,
+          "module": "encoder.2",
+          "pooled": [
+            48,
+            64,
+            64
+          ]
+        },
+        {
+          "id": "E4",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E3",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 498432,
+          "module": "encoder.3",
+          "pooled": [
+            96,
+            32,
+            32
+          ]
+        },
+        {
+          "id": "B",
+          "role": "bottleneck",
+          "inputs": [
+            {
+              "source": "E4",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            384,
+            16,
+            16
+          ],
+          "parameters": 1992192,
+          "module": "encoder.4",
+          "pooled": [
+            192,
+            16,
+            16
+          ]
+        },
+        {
+          "id": "U1",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "B",
+              "shape": [
+                384,
+                16,
+                16
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 73920,
+          "module": "decoder.0.project",
+          "projected": [
+            192,
+            16,
+            16
+          ]
+        },
+        {
+          "id": "S1",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E4",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "G1",
+          "role": "gate",
+          "inputs": [
+            {
+              "source": "S1",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            },
+            {
+              "source": "U1",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 37153,
+          "module": "decoder.0.gate"
+        },
+        {
+          "id": "D1",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U1",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            },
+            {
+              "source": "G1",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            192,
+            32,
+            32
+          ],
+          "parameters": 996096,
+          "module": "decoder.0.fuse",
+          "merged": [
+            384,
+            32,
+            32
+          ],
+          "blockParameters": 1107169
+        },
+        {
+          "id": "U2",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D1",
+              "shape": [
+                192,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 18528,
+          "module": "decoder.1.project",
+          "projected": [
+            96,
+            32,
+            32
+          ]
+        },
+        {
+          "id": "S2",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E3",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "G2",
+          "role": "gate",
+          "inputs": [
+            {
+              "source": "S2",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            },
+            {
+              "source": "U2",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 9361,
+          "module": "decoder.1.gate"
+        },
+        {
+          "id": "D2",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U2",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            },
+            {
+              "source": "G2",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            96,
+            64,
+            64
+          ],
+          "parameters": 249216,
+          "module": "decoder.1.fuse",
+          "merged": [
+            192,
+            64,
+            64
+          ],
+          "blockParameters": 277105
+        },
+        {
+          "id": "U3",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D2",
+              "shape": [
+                96,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 4656,
+          "module": "decoder.2.project",
+          "projected": [
+            48,
+            64,
+            64
+          ]
+        },
+        {
+          "id": "S3",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E2",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "G3",
+          "role": "gate",
+          "inputs": [
+            {
+              "source": "S3",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            },
+            {
+              "source": "U3",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 2377,
+          "module": "decoder.2.gate"
+        },
+        {
+          "id": "D3",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U3",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            },
+            {
+              "source": "G3",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            48,
+            128,
+            128
+          ],
+          "parameters": 62400,
+          "module": "decoder.2.fuse",
+          "merged": [
+            96,
+            128,
+            128
+          ],
+          "blockParameters": 69433
+        },
+        {
+          "id": "U4",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D3",
+              "shape": [
+                48,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 1176,
+          "module": "decoder.3.project",
+          "projected": [
+            24,
+            128,
+            128
+          ]
+        },
+        {
+          "id": "S4",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E1",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "G4",
+          "role": "gate",
+          "inputs": [
+            {
+              "source": "S4",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            },
+            {
+              "source": "U4",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 613,
+          "module": "decoder.3.gate"
+        },
+        {
+          "id": "D4",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U4",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            },
+            {
+              "source": "G4",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 15648,
+          "module": "decoder.3.fuse",
+          "merged": [
+            48,
+            256,
+            256
+          ],
+          "blockParameters": 17437
+        },
+        {
+          "id": "O",
+          "role": "output",
+          "inputs": [
+            {
+              "source": "D4",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            1,
+            256,
+            256
+          ],
+          "parameters": 25,
+          "module": "head"
+        }
+      ],
+      "skips": [
+        {
+          "source": "E4",
+          "skip": "S1",
+          "gate": "G1",
+          "target": "D1"
+        },
+        {
+          "source": "E3",
+          "skip": "S2",
+          "gate": "G2",
+          "target": "D2"
+        },
+        {
+          "source": "E2",
+          "skip": "S3",
+          "gate": "G3",
+          "target": "D3"
+        },
+        {
+          "source": "E1",
+          "skip": "S4",
+          "gate": "G4",
+          "target": "D4"
+        }
+      ],
+      "total": 4123817,
+      "trainable": 4123817,
+      "seed": 42,
+      "encoderWeightsUsed": null
+    },
+    "resnet_unet": {
+      "stages": [
+        {
+          "id": "I",
+          "role": "input",
+          "inputs": [
+            {
+              "source": "MRI",
+              "shape": [
+                3,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            3,
+            256,
+            256
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "E1",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "I",
+              "shape": [
+                3,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            64,
+            128,
+            128
+          ],
+          "parameters": 9536,
+          "module": "stem"
+        },
+        {
+          "id": "E2",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E1",
+              "shape": [
+                64,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            64,
+            64,
+            64
+          ],
+          "parameters": 221952,
+          "module": "layer1",
+          "pooled": [
+            64,
+            64,
+            64
+          ]
+        },
+        {
+          "id": "E3",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E2",
+              "shape": [
+                64,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            128,
+            32,
+            32
+          ],
+          "parameters": 1116416,
+          "module": "layer2"
+        },
+        {
+          "id": "E4",
+          "role": "encoder",
+          "inputs": [
+            {
+              "source": "E3",
+              "shape": [
+                128,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            256,
+            16,
+            16
+          ],
+          "parameters": 6822400,
+          "module": "layer3"
+        },
+        {
+          "id": "B",
+          "role": "bottleneck",
+          "inputs": [
+            {
+              "source": "E4",
+              "shape": [
+                256,
+                16,
+                16
+              ]
+            }
+          ],
+          "output": [
+            512,
+            8,
+            8
+          ],
+          "parameters": 13114368,
+          "module": "layer4"
+        },
+        {
+          "id": "U1",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "B",
+              "shape": [
+                512,
+                8,
+                8
+              ]
+            }
+          ],
+          "output": [
+            192,
+            16,
+            16
+          ],
+          "parameters": 98496,
+          "module": "decoder.0.project",
+          "projected": [
+            192,
+            8,
+            8
+          ]
+        },
+        {
+          "id": "S1",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E4",
+              "shape": [
+                256,
+                16,
+                16
+              ]
+            }
+          ],
+          "output": [
+            256,
+            16,
+            16
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D1",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U1",
+              "shape": [
+                192,
+                16,
+                16
+              ]
+            },
+            {
+              "source": "S1",
+              "shape": [
+                256,
+                16,
+                16
+              ]
+            }
+          ],
+          "output": [
+            192,
+            16,
+            16
+          ],
+          "parameters": 1106688,
+          "module": "decoder.0.fuse",
+          "merged": [
+            448,
+            16,
+            16
+          ],
+          "blockParameters": 1205184
+        },
+        {
+          "id": "U2",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D1",
+              "shape": [
+                192,
+                16,
+                16
+              ]
+            }
+          ],
+          "output": [
+            96,
+            32,
+            32
+          ],
+          "parameters": 18528,
+          "module": "decoder.1.project",
+          "projected": [
+            96,
+            16,
+            16
+          ]
+        },
+        {
+          "id": "S2",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E3",
+              "shape": [
+                128,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            128,
+            32,
+            32
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D2",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U2",
+              "shape": [
+                96,
+                32,
+                32
+              ]
+            },
+            {
+              "source": "S2",
+              "shape": [
+                128,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            96,
+            32,
+            32
+          ],
+          "parameters": 276864,
+          "module": "decoder.1.fuse",
+          "merged": [
+            224,
+            32,
+            32
+          ],
+          "blockParameters": 295392
+        },
+        {
+          "id": "U3",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D2",
+              "shape": [
+                96,
+                32,
+                32
+              ]
+            }
+          ],
+          "output": [
+            48,
+            64,
+            64
+          ],
+          "parameters": 4656,
+          "module": "decoder.2.project",
+          "projected": [
+            48,
+            32,
+            32
+          ]
+        },
+        {
+          "id": "S3",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E2",
+              "shape": [
+                64,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            64,
+            64,
+            64
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D3",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U3",
+              "shape": [
+                48,
+                64,
+                64
+              ]
+            },
+            {
+              "source": "S3",
+              "shape": [
+                64,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            48,
+            64,
+            64
+          ],
+          "parameters": 69312,
+          "module": "decoder.2.fuse",
+          "merged": [
+            112,
+            64,
+            64
+          ],
+          "blockParameters": 73968
+        },
+        {
+          "id": "U4",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D3",
+              "shape": [
+                48,
+                64,
+                64
+              ]
+            }
+          ],
+          "output": [
+            24,
+            128,
+            128
+          ],
+          "parameters": 1176,
+          "module": "decoder.3.project",
+          "projected": [
+            24,
+            64,
+            64
+          ]
+        },
+        {
+          "id": "S4",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "E1",
+              "shape": [
+                64,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            64,
+            128,
+            128
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D4",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U4",
+              "shape": [
+                24,
+                128,
+                128
+              ]
+            },
+            {
+              "source": "S4",
+              "shape": [
+                64,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            24,
+            128,
+            128
+          ],
+          "parameters": 24288,
+          "module": "decoder.3.fuse",
+          "merged": [
+            88,
+            128,
+            128
+          ],
+          "blockParameters": 25464
+        },
+        {
+          "id": "U5",
+          "role": "upsample",
+          "inputs": [
+            {
+              "source": "D4",
+              "shape": [
+                24,
+                128,
+                128
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 600,
+          "module": "decoder.4.project",
+          "projected": [
+            24,
+            128,
+            128
+          ]
+        },
+        {
+          "id": "S5",
+          "role": "skip",
+          "inputs": [
+            {
+              "source": "I",
+              "shape": [
+                3,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            3,
+            256,
+            256
+          ],
+          "parameters": 0,
+          "module": null
+        },
+        {
+          "id": "D5",
+          "role": "decoder",
+          "inputs": [
+            {
+              "source": "U5",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            },
+            {
+              "source": "S5",
+              "shape": [
+                3,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            24,
+            256,
+            256
+          ],
+          "parameters": 11112,
+          "module": "decoder.4.fuse",
+          "merged": [
+            27,
+            256,
+            256
+          ],
+          "blockParameters": 11712
+        },
+        {
+          "id": "O",
+          "role": "output",
+          "inputs": [
+            {
+              "source": "D5",
+              "shape": [
+                24,
+                256,
+                256
+              ]
+            }
+          ],
+          "output": [
+            1,
+            256,
+            256
+          ],
+          "parameters": 25,
+          "module": "head"
+        }
+      ],
+      "skips": [
+        {
+          "source": "E4",
+          "skip": "S1",
+          "gate": null,
+          "target": "D1"
+        },
+        {
+          "source": "E3",
+          "skip": "S2",
+          "gate": null,
+          "target": "D2"
+        },
+        {
+          "source": "E2",
+          "skip": "S3",
+          "gate": null,
+          "target": "D3"
+        },
+        {
+          "source": "E1",
+          "skip": "S4",
+          "gate": null,
+          "target": "D4"
+        },
+        {
+          "source": "I",
+          "skip": "S5",
+          "gate": null,
+          "target": "D5"
+        }
+      ],
+      "total": 22896417,
+      "trainable": 22896417,
+      "seed": 42,
+      "encoderWeightsUsed": "smp-hub/resnet34.imagenet@7a57b34f723329ff020b3f8bc41771163c519d0c"
+    }
+  }
+}

@@ -1,0 +1,87 @@
+/* The chapter layouts share typography, table rules and motion with the analysis. */
+.study-shell .model-mark[data-model] {background:var(--model-color)}
+.study-chapter {--pad:clamp(18px,2.3vw,34px)}
+.study-chapter>section,.study-overview .results-heading {animation:arrive .5s var(--ease-enter) both}
+.study-chapter .section-heading {margin:clamp(16px,2.5vw,42px) 0 clamp(32px,3.6vw,64px);gap:22px;justify-content:space-between}
+.study-chapter .section-heading h1 {font:500 clamp(36px,4.45vw,74px)/1.04 var(--sans);letter-spacing:-.053em;max-width:25ch;text-wrap:balance}
+.study-chapter .section-heading p {font-size:clamp(16px,1.3vw,21px);line-height:1.5;max-width:62ch;text-wrap:pretty;margin:18px 0 0}
+.study-chapter :is(.chart-heading,.editorial-card,.reason-card,.report-block,.model-card-body) h2 {font:500 clamp(23px,2.1vw,34px)/1.16 var(--sans);letter-spacing:-.038em}
+.study-chapter .section-heading a,.study-chapter .export-actions button {border:1px solid var(--edge);color:var(--ink);background:none;border-radius:32px;font:500 14px var(--sans);padding:13px 20px;transition:background .2s}
+.study-chapter :is(.export-actions button,.section-heading a,.model-source):hover {background:var(--raised)}
+.study-chapter .chart-tip {color:var(--ink);background:var(--raised);border:1px solid var(--edge)}
+.study-chapter .chart-tip :is(td,th,span) {color:inherit}
+.study-chapter .model-label {font:500 14px var(--sans);gap:10px}
+.study-chapter .table-scroll :is(th,td) {font-size:13px;line-height:1.55;padding-block:15px}
+.study-chapter .table-scroll thead th {font:500 13px var(--sans);color:var(--muted)}
+.study-chapter .table-footnote {font-size:14px;line-height:1.6;color:var(--muted);padding-left:0}
+.study-chapter :is(.editorial-card,.chart-card,.reason-card,.report-paper,.report-paper>header,.executive-findings li) {background:none;border:0;box-shadow:none;border-radius:0}
+.study-chapter :is(.editorial-card,.chart-card,.reason-card,.report-paper>header) {border-top:1px solid var(--line-strong);padding:32px 0}
+.data-stage {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5%;margin-bottom:52px}
+.data-stage figure {position:relative;height:clamp(270px,26vw,400px);margin:0;overflow:hidden;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--blue) 12%,var(--paper)),var(--paper) 78%)}
+.data-stage .axial-view {height:calc(100% - 66px);margin-top:4px}
+.data-stage figcaption {position:absolute;bottom:9px;width:100%;padding:0 12px;text-align:center;text-wrap:balance;font:400 12px/1.3 var(--sans);color:var(--muted)}
+.study-chapter .eda-grid {gap:5%;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.study-chapter .instrument-icon {display:none}
+.study-chapter .chart-heading p,.study-chapter .pipeline-steps p,.study-chapter .split-grid p,.model-card-body>p {color:var(--muted);font-size:15px;line-height:1.55}
+.study-chapter .chart-switch {border:0;border-radius:22px;padding:4px}
+.study-chapter .chart-switch button {border-radius:19px;background:none;padding:7px 16px;border:0}
+.study-chapter .chart-switch button[aria-pressed=true] {color:var(--paper);background:var(--ink)}
+.mix-chart {container-type:inline-size}
+.mix-chart .mix-center {inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(108px,52cqw);text-align:center}
+.mix-chart .mix-center strong {font:600 min(26px,12cqw)/1.18 var(--mono);letter-spacing:-.04em}
+.mix-chart .mix-center span {font:400 12px/1.3 var(--sans);text-wrap:balance}
+.study-chapter .mix-legend button {padding:13px 11px;min-height:48px;border:1px solid transparent;border-radius:9px;background:transparent;font:400 14px/1.4 var(--sans);transition:background-color .16s,border-color .16s}
+.study-chapter .mix-legend button span {overflow-wrap:anywhere}
+.study-chapter .mix-legend button:is(:hover,:focus-visible,[aria-pressed=true]) {color:var(--ink);background:var(--raised);border-color:var(--line-strong)}
+.study-chapter .mix-legend button[aria-pressed=true] {outline:none;box-shadow:inset 3px 0 var(--ink)}
+.study-chapter .mix-legend button:focus-visible {outline:2px solid var(--ink);outline-offset:1px}
+.study-chapter .mix-legend button:is(:hover,:focus-visible,[aria-pressed=true]) small {color:inherit}
+.study-chapter .split-grid article {padding:20px;border:0;border-radius:12px}
+.study-chapter .pipeline-symbol {border-radius:50%}
+.study-chapter .rationale-grid {display:block}
+.study-chapter .reason-card {display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:12px 5%;align-items:start;padding-block:42px}
+.study-chapter .reason-card h2 {grid-column:1;margin:0}
+.study-chapter .reason-card p {grid-column:2;grid-row:1/3;font-size:17px;line-height:1.6;margin:0}
+.study-chapter .reason-card header {justify-content:start}
+.reason-card header svg {display:none}
+.study-chapter .reason-result {grid-column:3;grid-row:1/3;padding:0;border:none;margin:0}
+.study-chapter .reason-result .a-to-c b {font-weight:400;font-size:clamp(22px,2vw,36px)}
+.study-chapter .drop-badge {border-radius:6px;border-color:var(--edge);background:var(--surface);padding:6px 10px}
+.study-chapter .code-card {background:#090f19;border:1px solid #243142;border-radius:14px;overflow:hidden}
+.study-chapter .source-code {font-size:14px;line-height:1.75;margin:0;background:transparent;min-width:0}
+.study-chapter .file-tabs button {font-size:12px;padding:14px 16px}
+.study-chapter .ide-heading,.study-chapter .file-tabs {background:#101824}
+.study-chapter .code-controls {background:#151f2d}
+@media(min-width:900px){
+ .study-chapter .code-card {display:grid;grid-template-columns:245px minmax(0,1fr);grid-template-rows:auto auto minmax(360px,58vh)}
+ .code-card .ide-heading {grid-column:1/-1}
+ .code-card .file-tabs {grid-column:1;grid-row:2/4;flex-direction:column;overflow:auto}
+ .code-card .file-tabs button {border:0;border-left:2px solid transparent}
+ .code-card .file-tabs button[aria-pressed=true] {border-color:#70c4ff}
+ .code-card .source-code {height:100%;max-height:100%;overflow:auto}
+}
+@media screen {
+ .study-chapter .print-report {display:grid;grid-template-columns:minmax(0,1fr) minmax(205px,245px);gap:0 5%;align-items:start}
+ .print-report .section-heading {grid-column:1/-1}
+ .print-report .report-paper {grid-row:2;grid-column:1;min-width:0;width:100%;max-width:none}
+ .print-report .export-actions {position:sticky;top:128px;grid-column:2;display:grid;justify-content:stretch;gap:10px;margin:0}
+ .print-report .export-actions button {justify-content:start;white-space:normal;text-align:left}
+ .print-report .export-actions button:first-child {background:var(--ink);color:var(--paper)}
+ .study-chapter .report-block,.study-chapter .report-footnote {padding:30px 0}
+ .study-chapter .executive-findings li {border-left:2px solid var(--series);padding:8px 14px}
+ .study-chapter .report-paper>header h2 {font-size:clamp(24px,2.2vw,34px);font-weight:500}
+}
+@media(max-width:900px) {
+ .study-chapter .eda-grid,.data-stage,.study-chapter .reason-card,.study-chapter .print-report {display:block}
+ .data-stage figure {height:310px}
+ .study-chapter .reason-card h2 {margin:14px 0}
+ .study-chapter .reason-result {margin-top:22px}
+ .print-report .export-actions {display:flex;position:static;margin-bottom:25px;flex-wrap:wrap}
+ .study-chapter .export-actions button {padding:10px 13px;font-size:12px}
+ .study-chapter .model-label {font-size:12px}
+ .study-chapter .section-heading h1 {overflow-wrap:anywhere}
+ .study-chapter .table-scroll :is(th,td) {font-size:12px}
+ .study-chapter .section-heading {margin-bottom:26px}
+ .study-chapter .section-heading p {font-size:16px}
+ .study-chapter .source-code {font-size:12px}
+}
