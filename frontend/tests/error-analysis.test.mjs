@@ -105,9 +105,15 @@ test("localized error bars contain exactly TP, FP and FN, and uploads cannot ena
     assert.match(upload,/class="ea-tab" disabled="" aria-pressed="false"/);
     assert.ok(upload.includes(translate(lang,"Error analysis")));
     assert.doesNotMatch(upload,/ea-bars|ea-film|lab-boundary|TCGA_/);
-    const mask=render(SliceViewer,{sample:null,file:{name:"upload.png"},model,view:"errors",
-      result:{width:size,height:size,analytics:{area_px:tp+fp}},images:{mask:"/predicted.png",overlay:"/overlay.png"},original:"/original.png"},lang);
+    const uploadResult={result:{width:size,height:size,analytics:{area_px:tp+fp}},
+      images:{mask:"/predicted.png",overlay:"/overlay.png"},original:"/original.png"};
+    const fallback=render(SliceViewer,{sample:null,file:{name:"upload.png"},model,view:"errors",...uploadResult},lang);
+    assert.match(fallback,/class="ea-tab" disabled="" aria-pressed="false"/);
+    assert.match(fallback,/src="\/original.png"/);
+    assert.ok(fallback.includes("/predicted.png"));
+    assert.doesNotMatch(fallback,/ea-film|ea-bars|lab-boundary|data-mode="reference"|Dice|\bTP\b|\bFP\b|\bFN\b|TCGA_/);
+    const mask=render(SliceViewer,{sample:null,file:{name:"upload.png"},model,view:"mask",...uploadResult},lang);
     assert.match(mask,/src="\/predicted.png"/);
-    assert.doesNotMatch(mask,/ea-film|ea-bars|original.png|overlay.png|lab-boundary|Dice/);
+    assert.doesNotMatch(mask,/ea-film|ea-bars|original.png|lab-boundary|Dice/);
   }
 });

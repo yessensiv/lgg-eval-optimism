@@ -2,7 +2,7 @@
 
 import { archiveState } from "../lib/error-pixels.mjs";
 import { sourceLabel, validSeed, seedScope } from "../lib/overview-data.mjs";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useReducer } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useReducer } from "react";
 import { Maximize2, Minimize2, ImageUp, ScanLine, FileText, Minus, Plus, Download, Layers3, Ruler, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { IS_PUBLICATION, PAGES_BASE } from "../lib/publication.mjs";
 import { REPOSITORY } from "../lib/source-catalog.mjs";
@@ -13,7 +13,7 @@ import { checkpointSites } from "../lib/predictions.mjs";
 import { MODELS } from "../lib/study.mjs";
 
 import { Viewport } from "./viewport";
-import { adjustScan, loadExample, paintSlice } from "./error-raster.mjs";
+import { adjustScan, extractBinaryMask, loadImageElement, loadExample, paintSlice, paintUploadedSlice, squareRasterFromImage } from "./error-raster.mjs";
 import { modelInk } from "./chart-export";
 import { size } from "../lib/error-pixels.mjs";
 import { camera, composePng, describe, disclaimer, homeView, measureLabel, neutral, screenState, selectionNote, toggleView, viewsFor } from "../lib/workstation.mjs";
@@ -78,7 +78,34 @@ export function UploadAvailability({health,retry}) {
 }
 
 const modes={wipe:"Curtain",original:"Original",overlay:"Overlay",mask:"Mask",reference:"Reference",grid:"Side by side"};
+const uploadModes={wipe:"Curtain",original:"Original",overlay:"Overlay",mask:"Mask"};
 const allViews=["original","unet","attention_unet","resnet_unet"];
+
+export function uploadViews(hasOriginal, hasMask) {
+  if (!hasMask) return [];
+  return hasOriginal ? ["wipe", "original", "overlay", "mask"] : ["mask"];
+}
+
+export function effectiveUploadView(requested, hasOriginal, hasMask) {
+  if (!hasMask) return "original";
+  const allowed = uploadViews(hasOriginal, true);
+  return allowed.includes(requested) ? requested : (hasOriginal ? "overlay" : "mask");
+}
+
+export function useThemeLight() {
+  const [light,setLight]=useState(()=>typeof document!=="undefined" && document.documentElement.dataset.theme==="light");
+  useEffect(()=>{
+    const observer=new MutationObserver(()=>setLight(document.documentElement.dataset.theme==="light"));
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+    return ()=>observer.disconnect();
+  },[]);
+  return light;
+}
+
+export function resolveModelColor(model) {
+  if (typeof document==="undefined" || !modelInk[model]) return "";
+  return getComputedStyle(document.documentElement).getPropertyValue(modelInk[model].slice(4,-1)).trim();
+}
 
 function useExam(sample,levels) {
   const [loaded,set]=useState(null);
@@ -153,17 +180,11 @@ function useStation(){
 
 function Planes({images,ids,view,station,split,move,layers,opacity}) {
   const {t}=useLanguage();
-  const [light,setLight]=useState(()=>typeof document!=="undefined" && document.documentElement.dataset.theme==="light");
-  useEffect(()=>{
-    const observer=new MutationObserver(()=>setLight(document.documentElement.dataset.theme==="light"));
-    observer.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
-    return ()=>observer.disconnect();
-  },[]);
+  const light=useThemeLight();
   const planes=useMemo(()=> {
-    const palette=getComputedStyle(document.documentElement);
     return Object.fromEntries(ids.map(id=>{
       const type=id==="original"?"original":view;
-      const color=id==="original"?"":palette.getPropertyValue(modelInk[id].slice(4,-1)).trim();
+      const color=id==="original"?"":resolveModelColor(id);
       return [id,paintSlice(images,id,type,layers,opacity,color)];
     }));
   },[images,ids,view,layers,opacity,light]);
@@ -180,31 +201,110 @@ function Planes({images,ids,view,station,split,move,layers,opacity}) {
   </div>;
 }
 
-function UploadedFrame({src,mask,model,station,onPreviewError,levels,loaded}) {
+export function useUploadedRasters(originalSrc, maskSrc, onPreviewError) {
+  const [scanState,setScanState]=useState(null);
+  const [maskState,setMaskState]=useState(null);
+  const onErrorRef=useRef(onPreviewError);
+  onErrorRef.current=onPreviewError;
+
+  useEffect(()=>{
+    if(!originalSrc){setScanState(null);return;}
+    let cancelled=false;
+    loadImageElement(originalSrc).then(img=>{
+      if(!cancelled)setScanState({src:originalSrc,...squareRasterFromImage(img)});
+    }).catch(()=>{
+      if(!cancelled){
+        setScanState(null);
+        onErrorRef.current?.();
+      }
+    });
+    return ()=>{cancelled=true;};
+  },[originalSrc]);
+
+  useEffect(()=>{
+    if(!maskSrc){setMaskState(null);return;}
+    let cancelled=false;
+    loadImageElement(maskSrc).then(img=>{
+      if(cancelled)return;
+      const raster=squareRasterFromImage(img);
+      setMaskState({src:maskSrc,binary:extractBinaryMask(raster.canvas),dim:raster.dim});
+    }).catch(()=>{
+      if(!cancelled)setMaskState(null);
+    });
+    return ()=>{cancelled=true;};
+  },[maskSrc]);
+
+  return {scanState,maskState};
+}
+
+function UploadedFrame({
+  originalSrc,
+  maskSrc,
+  view,
+  opacity=85,
+  predictionVisible=true,
+  model,
+  station,
+  levels,
+  split,
+  onSplit,
+  onPreviewError,
+  onStatus,
+}) {
   const {t}=useLanguage();
-  const [ready,setReady]=useState(null);
-  const label=mask?MODELS[model]+" · "+t("Model mask"):t("Uploaded MRI slice");
+  const light=useThemeLight();
+  const {scanState,maskState}=useUploadedRasters(originalSrc,maskSrc,onPreviewError);
+
+  const hasScan=Boolean(scanState?.canvas && originalSrc);
+  const hasMask=Boolean(maskState?.binary && maskSrc && maskState.src===maskSrc);
+  const ready=view==="mask" ? hasMask : view==="original" ? hasScan : Boolean(hasScan && hasMask);
+
+  useEffect(()=>{
+    onStatus?.({ready,native:Boolean(scanState?.native)});
+  },[ready,scanState?.native,onStatus]);
+
+  const baseCanvas=useMemo(()=>(scanState?.canvas?adjustScan(scanState.canvas,levels):null),[scanState,levels]);
   const plane=useMemo(()=>{
     if(!ready)return null;
-    if(!mask)return adjustScan(ready.canvas,levels);
-    return ready.canvas;
-  },[ready,mask,levels]);
+    return paintUploadedSlice({
+      scanCanvas:scanState?.canvas||null,
+      maskData:maskState,
+      view,
+      showPrediction:predictionVisible,
+      opacity,
+      color:resolveModelColor(model)||"#38BDF8",
+      levels,
+      baseCanvas,
+    });
+  },[ready,scanState,maskState,view,predictionVisible,opacity,model,levels,baseCanvas,light]);
+
+  const label=view==="mask"
+    ? MODELS[model]+" · "+t("Model mask")
+    : view==="overlay"
+      ? MODELS[model]+" · "+t("Overlay")
+      : view==="wipe"
+        ? MODELS[model]+" · "+t("Curtain")
+        : t("Uploaded MRI slice");
+  const dim=scanState?.dim||maskState?.dim||size;
+
   return <div className="ws-planes" data-count="1">
     <div className="ws-plane">
-      {plane ? <Viewport plane={plane} station={station} label={label}/> :
-        <img src={src} alt={label} onError={onPreviewError} onLoad={e=>{
-          const img=e.currentTarget;
-          const canvas=document.createElement("canvas");
-          const side=Math.max(img.naturalWidth,img.naturalHeight);
-          canvas.width=canvas.height=Math.min(side,2048);
-          const scale=canvas.width/side;
-          const ctx=canvas.getContext("2d");
-          ctx.imageSmoothingEnabled=false;
-          ctx.fillStyle="black";ctx.fillRect(0,0,canvas.width,canvas.height);
-          ctx.drawImage(img,(side-img.naturalWidth)*scale/2,(side-img.naturalHeight)*scale/2,img.naturalWidth*scale,img.naturalHeight*scale);
-          const native=img.naturalWidth===size && img.naturalHeight===size;
-          setReady({canvas,native});loaded({src,native});
-        }}/>}
+      {plane ? <Viewport key={view+":"+model} plane={plane} base={view==="wipe"||view==="overlay"?baseCanvas:undefined}
+        station={station} label={label} split={view==="wipe"?split:undefined} onSplit={onSplit}
+        animate={Boolean(predictionVisible && baseCanvas && ["overlay","wipe"].includes(view) && dim<=512)}/> :
+        view==="mask" && maskSrc ?
+          <img src={maskSrc} alt={t("Binary mask from {model}",{model:MODELS[model]})}/> :
+        (view==="overlay" || view==="wipe") && originalSrc && maskSrc ?
+          <div className="ws-stack" data-view={view} data-model={model}>
+            <img src={originalSrc} alt={t("Uploaded MRI slice")} onError={onPreviewError}/>
+            {predictionVisible && <div className="ws-stack-mask" role="img"
+              aria-label={t("Segmentation contour from {model}",{model:MODELS[model]})}
+              style={{opacity:opacity/100,WebkitMaskImage:`url(${maskSrc})`,maskImage:`url(${maskSrc})`}}/>}
+          </div> :
+        originalSrc ?
+          <img src={originalSrc} alt={t("Uploaded MRI slice")} onError={onPreviewError}/> :
+        maskSrc ?
+          <img src={maskSrc} alt={t("Binary mask from {model}",{model:MODELS[model]})}/> : null}
     </div>
   </div>;
 }
@@ -222,7 +322,7 @@ function Explanation({sample,images,ids}) {
     {describe(sample,ids[0],images.maps[ids[0]].counts,lang).slice(4).map(p=><p key={p}>{p}</p>)}
   </section>;
 }
-export function SliceViewer({sample,file,model,images:uploaded,result,original,view,onView,opacity,onOpacity,
+export function SliceViewer({sample,file,model,images:uploaded,result,original,view,onView,opacity=85,onOpacity,
   pending,onPreviewError,onPick,viewerRef}) {
   const {t,percent,language}=useLanguage();
   const [split,move]=useState(30);
@@ -232,29 +332,34 @@ export function SliceViewer({sample,file,model,images:uploaded,result,original,v
   const [grid,setGrid]=useState(allViews);
   const [layers,setLayers]=useState({outline:true,prediction:true});
   const [settings,setSettings]=useState({layers:{outline:true,tp:true,fp:true,fn:true},opacity:85,second:""});
-  const [decoded,setDecoded]=useState(null);
+  const [uploadStatus,setUploadStatus]=useState({ready:false,native:false});
   const [exportError,setExportError]=useState(false);
   const station=useStation();
   const {view:cameraView,zoom,pan,ruler,setRuler,pair,setPair}=station;
   const screen=useScreen(),expanded=screen.mode!=="inline";
   const {images,error}=useExam(sample,levels);
   const saved=sample?.models[model];
-  if(!sample)view=result?"mask":"original";
-  const src=result?uploaded?.mask:original;
+  const hasOriginal=Boolean(original);
+  const hasMask=Boolean(result && uploaded?.mask);
+  const uploadModeList=!sample ? uploadViews(hasOriginal,hasMask) : [];
+  if(!sample) view=effectiveUploadView(view,hasOriginal,hasMask);
+  const hasUploadContent=!sample && Boolean((view==="mask" && uploaded?.mask) || original || uploaded?.mask);
+  const uploadResetKey=file ? `${file.name}:${file.size ?? ""}:${file.lastModified ?? ""}` : (original || "");
   const errors=view==="errors" && Boolean(saved);
   const multi=view==="grid";
   const ids=useMemo(()=>sample?viewsFor(sample,multi?grid:[model]):[],[sample,multi,grid,model]);
   const active=errors?[model,...(settings.second && settings.second!==model && images?.maps[settings.second]?[settings.second]:[])]:
     multi?ids.filter(x=>x!=="original"):[model];
-  useEffect(()=>{if(!sample){setPair([]);setRuler(false);pan(homeView);setLevels(neutral);}},[src]);
-  const ready=sample ? Boolean(images&&ids.length) : Boolean(src && decoded?.src===src);
-  const canMeasure=sample || decoded?.native;
+  useEffect(()=>{if(!sample){setPair([]);setRuler(false);pan(homeView);setLevels(neutral);}},[sample,uploadResetKey]);
+  const ready=sample ? Boolean(images&&ids.length) : Boolean(hasUploadContent && uploadStatus.ready);
+  const canMeasure=sample || uploadStatus.native;
   const showLevels=view!=="mask";
   const scope=sample?[sourceLabel(archiveState,t),seedScope([sample.seed],t),sample.protocol,t("Fold {fold}",sample),
     sample.patient,t("Slice {number}",{number:sample.slice}),"TSS "+sample.site].join(" · "):
     [t("Your scan"),t("Outside the study report"),result?.dataset==="synthetic"?t("Synthetic"):null,
       validSeed(result?.seed)?"seed "+result.seed:null].filter(Boolean).join(" · ");
-  const hasLayers=saved && ["wipe","overlay","grid"].includes(view);
+  const hasLayers=(saved && ["wipe","overlay","grid"].includes(view)) || (!sample && hasMask && hasOriginal && ["wipe","overlay"].includes(view));
+  const emptyPrediction=saved?.empty || (result && result.analytics?.area_px===0);
   const distance=measureLabel(pair,language);
   const title=t("Scan viewer");
   async function save(){
@@ -277,9 +382,9 @@ export function SliceViewer({sample,file,model,images:uploaded,result,original,v
     }catch{setExportError(true);}
   }
   function switchTo(mode) {
-    onView(mode);
+    onView?.(mode);
     setExplain(false);
-    if(!expanded && window.matchMedia("(max-width:855px)").matches)
+    if(!expanded && typeof window!=="undefined" && window.matchMedia?.("(max-width:855px)")?.matches)
       viewerRef?.current?.scrollIntoView({block:"start",behavior:"instant"});
   }
   const controls=<div className="ws-tools">
@@ -298,15 +403,17 @@ export function SliceViewer({sample,file,model,images:uploaded,result,original,v
   const frame=<>
     <header className="ws-header">
       {expanded && <div className="ws-warning">{t(disclaimer)}</div>}
-      <div className="lab-tools" data-saved={Boolean(saved)} ref={viewerRef} tabIndex={-1}>
+      <div className="lab-tools" data-saved={Boolean(saved)} data-modes={Boolean(saved || uploadModeList.length)} ref={viewerRef} tabIndex={-1}>
         <div role="group" aria-label={t("View")}>
           {saved ? Object.entries(modes).map(([key,label])=>
-            <button type="button" key={key} data-mode={key} aria-pressed={key===view} onClick={()=>switchTo(key)}>{t(label)}</button>):
-            <span>{t(result?"Model mask":file?"Uploaded MRI slice":"Slice input")}</span>}
+            <button type="button" key={key} data-mode={key} aria-pressed={key===view} onClick={()=>switchTo(key)}>{t(label)}</button>) :
+            uploadModeList.length ? uploadModeList.map(key=>
+              <button type="button" key={key} data-mode={key} aria-pressed={key===view} onClick={()=>switchTo(key)}>{t(uploadModes[key])}</button>) :
+            <span>{t(hasMask?"Model mask":file?"Uploaded MRI slice":"Slice input")}</span>}
           <button type="button" className="ea-tab" disabled={!saved} aria-pressed={errors}
             aria-describedby={!saved?"ea-upload-note":undefined} onClick={()=>switchTo("errors")}>{t("Error analysis")}</button>
         </div>
-        {(sample||src) && <button type="button" ref={screen.trigger} className="lab-expand"
+        {(sample||hasUploadContent) && <button type="button" ref={screen.trigger} className="lab-expand"
           aria-label={t(expanded?"Exit fullscreen":"Expand viewer")} title={t(expanded?"Exit fullscreen":"Expand viewer")}
           onClick={expanded?screen.exit:screen.enter}>
           {expanded?<><Minimize2 size={16}/>{t("Exit")}</>:<Maximize2 size={18}/>}
@@ -332,8 +439,8 @@ export function SliceViewer({sample,file,model,images:uploaded,result,original,v
       </div>}
       {sample && explain && active.length>0 && <Explanation sample={sample} images={images} ids={active}/>}
     </>}
-    {!errors && (src||sample) && <div className="ws-source"><span>{scope}</span>
-      {saved && !multi && <ModelLabel name={model}/>}
+    {!errors && (hasUploadContent||sample) && <div className="ws-source"><span>{scope}</span>
+      {(saved || hasMask) && !multi && <ModelLabel name={model}/>}
     </div>}
     {sample && (error||!ids.length) ? <p className="ea-status" role="alert">{t("Mask verification failed. Error counts are hidden.")} <code>{error}</code></p> :
       errors && ready ? <Suspense fallback={<p className="ea-status" role="status">{t("Checking saved masks…")}</p>}>
@@ -341,22 +448,25 @@ export function SliceViewer({sample,file,model,images:uploaded,result,original,v
       </Suspense> :
       <div className="lab-screen" data-model={model} data-busy={Boolean(pending)}>
         {sample ? ready ? <Planes {...{images,model,ids,view,station,split,move,layers,opacity}}/> :
-          <p role="status">{t("Checking saved masks…")}</p> : src ?
-          <UploadedFrame key={src} src={src} mask={Boolean(result)} {...{model,station,levels,onPreviewError}} loaded={setDecoded}/> :
+          <p role="status">{t("Checking saved masks…")}</p> : hasUploadContent ?
+          <UploadedFrame key={uploadResetKey||"upload"} originalSrc={original} maskSrc={uploaded?.mask}
+            view={view} opacity={opacity} predictionVisible={layers.prediction}
+            model={model} station={station} levels={levels} split={split} onSplit={move}
+            onPreviewError={onPreviewError} onStatus={setUploadStatus}/> :
           file?<p role="status"><ScanLine size={32}/>{t(pending?"Segmenting…":"Run segmentation to preview this file.")}</p> :
           !IS_PUBLICATION && <button type="button" className="lab-pick" onClick={onPick}><ImageUp size={38}/>{t("Choose a PNG, JPEG or TIFF slice")}</button>}
         {pending && <span className="ws-pending" role="status">{t("Segmenting…")}</span>}
       </div>}
     {hasLayers && <div className="ws-layers">
-      <button type="button" data-mask={saved.mask} aria-pressed={layers.prediction} onClick={()=>setLayers({...layers,prediction:!layers.prediction})}>
+      <button type="button" data-mask={saved?.mask ?? uploaded?.mask} aria-pressed={layers.prediction} onClick={()=>setLayers({...layers,prediction:!layers.prediction})}>
         <Layers3 size={15}/>{t("Predicted mask")}</button>
-      <button type="button" aria-pressed={layers.outline} onClick={()=>setLayers({...layers,outline:!layers.outline})}>
-        <i className="ws-outline"/>{t("Reference outline")}</button>
-      <label>{t("Opacity")}<input type="range" min="0" max="100" value={opacity} onChange={e=>onOpacity(+e.target.value)}/>{percent(opacity/100)}</label>
+      {saved && <button type="button" aria-pressed={layers.outline} onClick={()=>setLayers({...layers,outline:!layers.outline})}>
+        <i className="ws-outline"/>{t("Reference outline")}</button>}
+      <label>{t("Opacity")}<input type="range" min="0" max="100" value={opacity} onChange={e=>onOpacity?.(+e.target.value)}/>{percent(opacity/100)}</label>
     </div>}
     {expanded && sample && !explain && <p className="ws-message">{selectionNote(t)}</p>}
     {view==="wipe" && !ready && <p className="sr-only">{t("Move the comparison divider")}</p>}
-    {saved?.empty && ready && !["original","reference","grid","errors"].includes(view) && <p className="ws-message" role="status">{t("The model selected no pixels on this slice.")}</p>}
+    {emptyPrediction && ready && !["original","reference","grid","errors"].includes(view) && <p className="ws-message" role="status">{t("The model selected no pixels on this slice.")}</p>}
   </>;
   return <div className="lab-viewer ws" data-errors={errors} data-expanded={expanded} ref={screen.root} aria-busy={Boolean(pending)}>
     {screen.mode!=="dialog" && frame}

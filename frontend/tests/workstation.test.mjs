@@ -6,7 +6,8 @@ import { modelsForSlice, size } from "../lib/error-pixels.mjs";
 import { translate } from "../lib/locale.mjs";
 import { studyFormats } from "../lib/study.mjs";
 import { messages } from "../lib/messages.mjs";
-import { perimeter } from "../app/error-raster.mjs";
+import { extractBinaryMask, paintUploadedSlice, perimeter, squareRasterFromImage } from "../app/error-raster.mjs";
+import { decodeTiffRgba } from "../lib/tiff-preview.mjs";
 import { homeView, neutral, camera, moveView, project, imagePoint, distance, measureLabel,
   viewsFor, toggleView, screenState, windowValue, composePng, describe, disclaimer } from "../lib/workstation.mjs";
 
@@ -86,7 +87,7 @@ test("the animated perimeter follows actual pixel edges including a hole and an 
 
 test("explanations use the verified row and localized formats only, with a separate disclaimer",async()=>{
   const keys=new Set(messages.map(m=>m[0]));
-  for(const file of ["app/slice-viewer.jsx","app/viewport.jsx","lib/workstation.mjs"]) {
+  for(const file of ["app/upload-workspace.jsx","app/slice-viewer.jsx","app/viewport.jsx","lib/workstation.mjs"]) {
     const src=await readFile(new URL("../"+file,import.meta.url),"utf8");
     for(const [,key] of src.matchAll(/\bt\("([^"]+)"/g))assert.ok(keys.has(key),key);
   }
@@ -103,5 +104,169 @@ test("explanations use the verified row and localized formats only, with a separ
       assert.doesNotMatch(body,/diagnos|диагноз|диагност|cancer|рак\b|treatment|лечени|емдеу|\bmm\b|\{\w+\}|NaN|undefined/iu);
       assert.throws(()=>describe(s,r.model,{...r,fp:r.fp+1},fmt));
     }
+  }
+});
+
+function buildTiff({ width, height, samples = 1, bits = 8, photometric = 1, compression = 1, pixelBytes, bigEndian = false, nextIfd = 0 }) {
+  const le = !bigEndian;
+  const entries = [
+    [256, 4, 1, width],
+    [257, 4, 1, height],
+    [258, 3, samples, samples === 1 ? bits : 0],
+    [259, 3, 1, compression],
+    [262, 3, 1, photometric],
+    [273, 4, 1, 0],
+    [277, 3, 1, samples],
+    [278, 4, 1, height],
+    [279, 4, 1, pixelBytes.length],
+  ];
+  const ifdOffset = 8;
+  const extraOffset = ifdOffset + 2 + entries.length * 12 + 4;
+  const extraBytes = samples > 1 ? samples * 2 : 0;
+  const stripOffset = extraOffset + extraBytes;
+  const buf = new ArrayBuffer(stripOffset + pixelBytes.length);
+  const view = new DataView(buf);
+  const out = new Uint8Array(buf);
+  out[0] = out[1] = bigEndian ? 0x4d : 0x49;
+  view.setUint16(2, 42, le);
+  view.setUint32(4, ifdOffset, le);
+  view.setUint16(ifdOffset, entries.length, le);
+  entries.forEach(([tag, type, count, val], idx) => {
+    const off = ifdOffset + 2 + idx * 12;
+    view.setUint16(off, tag, le);
+    view.setUint16(off + 2, type, le);
+    view.setUint32(off + 4, count, le);
+    const resolved = tag === 273 ? stripOffset : tag === 258 && samples > 1 ? extraOffset : val;
+    if (type === 3 && count === 1) view.setUint16(off + 8, resolved, le);
+    else view.setUint32(off + 8, resolved, le);
+  });
+  view.setUint32(ifdOffset + 2 + entries.length * 12, nextIfd, le);
+  if (samples > 1) {
+    for (let i = 0; i < samples; i++) view.setUint16(extraOffset + i * 2, bits, le);
+  }
+  out.set(pixelBytes, stripOffset);
+  return out;
+}
+
+test("baseline TIFF decoder renders uncompressed and PackBits TIFFs and safely rejects unsupported ones", () => {
+  const rgb = decodeTiffRgba(buildTiff({
+    width: 2, height: 1, samples: 3, bits: 8, photometric: 2,
+    pixelBytes: Uint8Array.from([10, 20, 30, 200, 150, 100]),
+  }));
+  assert.equal(rgb.width, 2);
+  assert.equal(rgb.height, 1);
+  assert.deepEqual([...rgb.rgba], [10, 20, 30, 255, 200, 150, 100, 255]);
+
+  const inverted = decodeTiffRgba(buildTiff({
+    width: 2, height: 1, samples: 1, bits: 8, photometric: 0, bigEndian: true,
+    pixelBytes: Uint8Array.from([0, 255]),
+  }));
+  assert.deepEqual([...inverted.rgba], [255, 255, 255, 255, 0, 0, 0, 255]);
+
+  const u16 = Uint8Array.from([0x00, 0x00, 0x00, 0x80, 0xff, 0xff]); // LE: 0, 32768, 65535
+  const gray16 = decodeTiffRgba(buildTiff({ width: 3, height: 1, samples: 1, bits: 16, photometric: 1, pixelBytes: u16 }));
+  assert.deepEqual([...gray16.rgba], [0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255]);
+
+  const packbits = decodeTiffRgba(buildTiff({
+    width: 3, height: 1, samples: 1, bits: 8, photometric: 1, compression: 32773,
+    pixelBytes: Uint8Array.from([0xfe, 42]), // repeat 42 three times: -( -2 ) + 1 = 3
+  }));
+  assert.deepEqual([...packbits.rgba], [42, 42, 42, 255, 42, 42, 42, 255, 42, 42, 42, 255]);
+
+  assert.equal(decodeTiffRgba(buildTiff({ width: 2, height: 1, compression: 5, pixelBytes: Uint8Array.from([1, 2]) })), null);
+  assert.equal(decodeTiffRgba(buildTiff({ width: 2, height: 1, nextIfd: 8, pixelBytes: Uint8Array.from([1, 2]) })), null);
+  assert.equal(decodeTiffRgba(Uint8Array.from([0, 1, 2, 3])), null);
+});
+
+test("uploaded raster helper paints original, mask and overlay planes while preserving pixel dimensions", () => {
+  const rectMask = new Uint8Array(4 * 3);
+  rectMask[1 * 4 + 1] = 1;
+  rectMask[1 * 4 + 2] = 1;
+  const rectEdges = perimeter(rectMask, 4, 3);
+  assert.equal(rectEdges.length, 6);
+
+  const created = [];
+  globalThis.document = {
+    createElement(tag) {
+      assert.equal(tag, "canvas");
+      const calls = [];
+      let imageData = null;
+      const ctx = {
+        imageSmoothingEnabled: true,
+        fillStyle: "",
+        globalAlpha: 1,
+        globalCompositeOperation: "source-over",
+        fillRect(...args) { calls.push(["fillRect", ...args]); },
+        drawImage(...args) { calls.push(["drawImage", ...args]); },
+        scale(...args) { calls.push(["scale", ...args]); },
+        save() { calls.push(["save"]); },
+        restore() { calls.push(["restore"]); },
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        stroke() { calls.push(["stroke", ctx.strokeStyle, ctx.globalAlpha]); },
+        createImageData(w, h) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; },
+        putImageData(img) { imageData = img; calls.push(["putImageData"]); },
+        getImageData() {
+          return imageData || { data: new Uint8ClampedArray(canvas.width * canvas.height * 4) };
+        },
+      };
+      const canvas = {
+        width: 0,
+        height: 0,
+        calls,
+        getContext: () => ctx,
+      };
+      created.push(canvas);
+      return canvas;
+    },
+  };
+  try {
+    const scanRaster = squareRasterFromImage({ naturalWidth: 4, naturalHeight: 2 });
+    assert.equal(scanRaster.dim, 4);
+    assert.equal(scanRaster.native, false);
+    assert.deepEqual(scanRaster.canvas.calls.find(c => c[0] === "drawImage").slice(2), [0, 1, 4, 2]);
+
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = maskCanvas.height = 4;
+    const maskImgData = maskCanvas.getContext("2d").createImageData(4, 4);
+    maskImgData.data[4] = maskImgData.data[5] = maskImgData.data[6] = 255;
+    maskImgData.data[7] = 255;
+    maskCanvas.getContext("2d").putImageData(maskImgData, 0, 0);
+    const binary = extractBinaryMask(maskCanvas);
+    assert.equal(binary[1], 1);
+    assert.equal(binary[0], 0);
+
+    const origPlane = paintUploadedSlice({ scanCanvas: scanRaster.canvas, maskData: { binary, dim: 4 }, view: "original" });
+    assert.equal(origPlane, scanRaster.canvas);
+
+    const maskPlane = paintUploadedSlice({ scanCanvas: scanRaster.canvas, maskData: { binary, dim: 4 }, view: "mask" });
+    assert.equal(maskPlane.width, 16);
+    assert.ok(maskPlane.calls.some(c => c[0] === "fillRect" && c[1] === 0 && c[3] === 16));
+
+    const overlayPlane = paintUploadedSlice({
+      scanCanvas: scanRaster.canvas,
+      maskData: { binary, dim: 4 },
+      view: "overlay",
+      opacity: 60,
+      color: "#38BDF8",
+      animateTrace: false,
+    });
+    assert.equal(overlayPlane.width, 16);
+    assert.ok(overlayPlane.calls.some(c => c[0] === "drawImage" && c[1] === scanRaster.canvas));
+    assert.ok(overlayPlane.calls.some(c => c[0] === "stroke" && c[1] === "#38BDF8" && Math.abs(c[2] - 0.6) < 1e-9));
+
+    const hiddenOverlay = paintUploadedSlice({
+      scanCanvas: scanRaster.canvas,
+      maskData: { binary, dim: 4 },
+      view: "overlay",
+      showPrediction: false,
+      opacity: 60,
+      color: "#38BDF8",
+      animateTrace: false,
+    });
+    assert.equal(hiddenOverlay.calls.some(c => c[0] === "stroke"), false);
+  } finally {
+    delete globalThis.document;
   }
 });

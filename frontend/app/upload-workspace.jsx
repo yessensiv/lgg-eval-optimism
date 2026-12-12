@@ -1,15 +1,17 @@
 "use client";
 
 import { validSeed } from "../lib/overview-data.mjs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ImageUp, Image as ImageIcon, Layers3, ScanLine } from "lucide-react";
 import { MODEL_NAMES, validateFile } from "../lib/api.mjs";
 import { checkpointSites, runSliceModels, uploadWarnings, weightLabel } from "../lib/predictions.mjs";
 import { MODELS as LABELS } from "../lib/study.mjs";
+import { decodeTiffFile } from "../lib/tiff-preview.mjs";
 import Icon from "./ui-icon";
 import { IS_PUBLICATION } from "../lib/publication.mjs";
 import { archiveCases } from "../lib/archive-cases.mjs";
-import { Examples, UploadAvailability, SliceViewer } from "./slice-viewer";
+import { paintUploadedSlice } from "./error-raster.mjs";
+import { Examples, UploadAvailability, SliceViewer, resolveModelColor, useThemeLight, useUploadedRasters } from "./slice-viewer";
 import { useLanguage } from "./language";
 import { ModelLabel, useDashboardRecords } from "./study-ui";
 
@@ -74,24 +76,124 @@ function Measurements({ result }) {
   );
 }
 
-function Comparison({ runs, selected, selectModel }) {
-  const { t, number, diagnostic } = useLanguage();
+const COMPARISON_VIEWS = { overlay:"Overlay", original:"Original", mask:"Mask" };
+const useClientLayoutEffect = typeof document !== "undefined" ? useLayoutEffect : useEffect;
+
+export function ComparisonPreview({ model, original = "", mask, view = "overlay", opacity = 85 }) {
+  const { t } = useLanguage();
+  const light = useThemeLight();
+  const canvasRef = useRef(null);
+  const { scanState, maskState } = useUploadedRasters(original, mask);
+  const hasOriginal = Boolean(original);
+  const effectiveView = !hasOriginal && view !== "mask" ? "mask" : view;
+
+  const ready = effectiveView === "mask"
+    ? Boolean(maskState?.binary && maskState.src === mask)
+    : effectiveView === "original"
+      ? Boolean(scanState?.canvas && original)
+      : Boolean(scanState?.canvas && original && maskState?.binary && maskState.src === mask);
+
+  const plane = useMemo(() => {
+    if (!ready) return null;
+    return paintUploadedSlice({
+      scanCanvas: scanState?.canvas || null,
+      maskData: maskState,
+      view: effectiveView,
+      showPrediction: true,
+      opacity,
+      color: resolveModelColor(model) || "#38BDF8",
+      animateTrace: false,
+    });
+  }, [ready, scanState, maskState, effectiveView, opacity, model, light]);
+
+  useClientLayoutEffect(() => {
+    if (!plane || !canvasRef.current) return;
+    const ctx = canvasRef.current.getContext("2d");
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, plane.width, plane.height);
+    ctx.drawImage(plane, 0, 0);
+  }, [plane]);
+
+  const alt = effectiveView === "mask"
+    ? t("Binary mask from {model}", { model: LABELS[model] })
+    : effectiveView === "original"
+      ? t("Uploaded MRI slice")
+      : t("Segmentation contour from {model}", { model: LABELS[model] });
+
+  if (plane) {
+    return (
+      <div className="comparison-frame" data-view={effectiveView} data-model={model}>
+        <canvas ref={canvasRef} className="comparison-image" width={plane.width} height={plane.height} role="img" aria-label={alt} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="comparison-frame" data-view={effectiveView} data-model={model}>
+      {effectiveView === "mask" ? (
+        <img className="comparison-image" src={mask} alt={alt} />
+      ) : effectiveView === "original" ? (
+        <img className="comparison-image" src={original} alt={alt} />
+      ) : (
+        <>
+          <img className="comparison-image" src={original} alt={t("Uploaded MRI slice")} />
+          <div
+            className="comparison-mask-layer"
+            role="img"
+            aria-label={alt}
+            style={{
+              opacity: opacity / 100,
+              WebkitMaskImage: `url(${mask})`,
+              maskImage: `url(${mask})`,
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Comparison({ runs, selected, selectModel, original = "", view, onView, opacity = 85, onOpacity }) {
+  const { t, number, percent, diagnostic } = useLanguage();
+  const [localView, setLocalView] = useState("overlay");
+  const activeView = view ?? localView;
+  const changeView = onView ?? setLocalView;
+  const comparisonView = activeView === "mask" ? "mask" : activeView === "original" ? "original" : "overlay";
+  const hasAnyResult = MODEL_NAMES.some((model) => runs[model]?.result);
   return (
     <section className="comparison-section" aria-labelledby="comparison-heading">
-      <div className="section-heading"><h2 id="comparison-heading">{t("Model comparison")}</h2>
-        <span className="section-context">{t("Model mask")}</span>
+      <div className="section-heading">
+        <h2 id="comparison-heading">{t("Model comparison")}</h2>
+        <div className="comparison-controls">
+          <div className="comparison-modes" role="group" aria-label={t("Uploaded slice view")}>
+            {Object.entries(COMPARISON_VIEWS).map(([key, label]) => (
+              <button key={key} type="button" data-mode={key} aria-pressed={comparisonView === key}
+                onClick={() => changeView(key)}>{t(label)}</button>
+            ))}
+          </div>
+          {hasAnyResult && comparisonView === "overlay" && onOpacity && (
+            <label className="comparison-opacity">
+              {t("Opacity")}
+              <input type="range" min="0" max="100" value={opacity} aria-label={t("Opacity")}
+                onChange={(e) => onOpacity(+e.target.value)} />
+              <span>{percent(opacity / 100)}</span>
+            </label>
+          )}
+        </div>
       </div>
       <div className="comparison-grid">
         {MODEL_NAMES.map((model) => {
           const run = runs[model];
+          const cardOriginal = original || run?.images?.original || "";
           return (
             <article className="comparison-card" key={model} data-selected={selected === model}>
               <div className="comparison-title"><h3><ModelLabel name={model}/></h3>
                 {run?.result && <details><summary>{t("Model details")}</summary><WeightBadge meta={run.result} model={model}/></details>}
               </div>
               {run?.result ? <>
-                <img className="comparison-image" src={run.images.mask}
-                  alt={t("Binary mask from {model}", { model: LABELS[model] })} />
+                <ComparisonPreview model={model} original={cardOriginal} mask={run.images.mask}
+                  view={comparisonView} opacity={opacity} />
                 <div className="comparison-meta">
                   <span>{t("Mask area")}</span><strong>{number.format(run.result.analytics.area_px)} {t("px")}</strong>
                 </div>
@@ -114,11 +216,13 @@ export default function UploadWorkspace({ health, retry }) {
   const [sample, setSample] = useState(archiveCases[0]);
   const [exampleModel, setExampleModel] = useState("unet");
   const [sampleView, setSampleView] = useState("wipe");
+  const [uploadView, setUploadView] = useState("overlay");
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [fileError, setFileError] = useState("");
   const [selected, setSelected] = useState("unet");
   const [exampleOpacity, setExampleOpacity] = useState(85);
+  const [uploadOpacity, setUploadOpacity] = useState(85);
   const [runs, setRuns] = useState({});
   const [comparison, setComparison] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -132,6 +236,7 @@ export default function UploadWorkspace({ health, retry }) {
   }
   const active = useRef(null);
   const dragDepth = useRef(0);
+  const previewToken = useRef(0);
 
 
   useEffect(() => {
@@ -142,7 +247,7 @@ export default function UploadWorkspace({ health, retry }) {
     }
   }, [health.data]);
 
-  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => () => { active.current?.abort(); previewToken.current++; }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   function chooseFile(candidate) {
@@ -151,16 +256,29 @@ export default function UploadWorkspace({ health, retry }) {
       try { validateFile(candidate); }
       catch (error) { setFileError(error.message); return; }
     }
+    const token = ++previewToken.current;
     active.current?.abort();
     active.current = null;
     setRuns({});
     setBusy(false);
     setComparison(false);
+    setUploadView("overlay");
     setFile(candidate);
     dragDepth.current = 0; setDragging(false);
-    const browserReadable = candidate && (
-      /^image\/(png|jpeg)$/i.test(candidate.type) || /\.(png|jpe?g)$/i.test(candidate.name)
-    );
+    if (!candidate) {
+      setPreview("");
+      return;
+    }
+    const isTiff = /^image\/(tiff?|x-tiff)$/i.test(candidate.type) || /\.tiff?$/i.test(candidate.name);
+    if (isTiff) {
+      setPreview("");
+      decodeTiffFile(candidate).then((url) => {
+        if (previewToken.current === token) setPreview(url);
+        else if (url) URL.revokeObjectURL(url);
+      });
+      return;
+    }
+    const browserReadable = /^image\/(png|jpe?g|pjpeg)$/i.test(candidate.type) || /\.(png|jpe?g)$/i.test(candidate.name);
     setPreview(browserReadable ? URL.createObjectURL(candidate) : "");
   }
 
@@ -196,9 +314,10 @@ export default function UploadWorkspace({ health, retry }) {
     }
   }
 
-  const original = images?.original || preview;
+  const firstOriginal = Object.values(runs).find((run) => run.images?.original)?.images?.original || "";
+  const original = images?.original || preview || firstOriginal;
   const showing = example ? sample : null;
-  const visibleView = example ? sampleView : result ? "mask" : "original";
+  const visibleView = example ? sampleView : result ? uploadView : "original";
   const instructions = {
     grid:"Compare views of the same slice. Zoom and drag any view to move them together.",
     errors:"Point to a pixel or focus the image and use the arrow keys. The white outline marks the reference.",
@@ -227,7 +346,8 @@ export default function UploadWorkspace({ health, retry }) {
     <div className="lab-layout" data-example={example}>
       <SliceViewer key={example?sample.original:"upload"} sample={showing} original={example ? null : original}
         model={example ? exampleModel : selected} images={example?null:images} file={example?null:file} result={example?null:result}
-        view={visibleView} onView={setSampleView} opacity={exampleOpacity} onOpacity={setExampleOpacity}
+        view={visibleView} onView={example ? setSampleView : setUploadView}
+        opacity={example ? exampleOpacity : uploadOpacity} onOpacity={example ? setExampleOpacity : setUploadOpacity}
         viewerRef={viewerRef} pending={!example && Object.values(runs).some(run=>run.pending)} onPick={()=>inputRef.current?.click()}
         onPreviewError={()=>{if(!result && preview)setPreview("");}}/>
       <aside className="lab-panel" key={example?"saved":"new"}>
@@ -284,8 +404,10 @@ export default function UploadWorkspace({ health, retry }) {
     </div>
     {example && visibleView!=="errors" && <p className="lab-note">{t("The mask shows the pixels selected by the model. The reference is the annotation supplied with the MRI.")}</p>}
     {!example && <Measurements result={result}/>}
-    {!example && comparison && <div ref={comparing}><Comparison runs={runs} selected={selected} selectModel={name=>{
-      setSelected(name);viewerRef.current?.focus();
-    }}/></div>}
+    {!example && comparison && <div ref={comparing}><Comparison runs={runs} selected={selected} original={original}
+      view={uploadView} onView={setUploadView} opacity={uploadOpacity} onOpacity={setUploadOpacity}
+      selectModel={name=>{
+        setSelected(name);viewerRef.current?.focus();
+      }}/></div>}
   </section>;
 }

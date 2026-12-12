@@ -47,18 +47,18 @@ export async function loadExample(sample, signal) {
 }
 
 // Walk directed pixel edges into contiguous paths, including holes and isolated regions.
-export function perimeter(mask) {
-  const next=new Map(),stride=size+1;
+export function perimeter(mask, width = size, height = size) {
+  const next=new Map(),stride=width+1;
   function edge(x,y,dx,dy) {
     const start=y*stride+x;
     if(!next.has(start))next.set(start,[]);
     next.get(start).push(start+dy*stride+dx);
   }
   for(let i=0;i<mask.length;i++)if(mask[i]){
-    const x=i%size,y=Math.floor(i/size);
-    if(!y||!mask[i-size])edge(x,y,1,0);
-    if(x===size-1||!mask[i+1])edge(x+1,y,0,1);
-    if(y===size-1||!mask[i+size])edge(x+1,y+1,-1,0);
+    const x=i%width,y=Math.floor(i/width);
+    if(!y||!mask[i-width])edge(x,y,1,0);
+    if(x===width-1||!mask[i+1])edge(x+1,y,0,1);
+    if(y===height-1||!mask[i+width])edge(x+1,y+1,-1,0);
     if(!x||!mask[i-1])edge(x,y+1,0,-1);
   }
   const segments=[];
@@ -87,14 +87,15 @@ function stroke(ctx,{edges,color,alpha},fraction) {
 }
 
 const traces=new WeakMap();
-function boundary(ctx,mask,color="#fff") {
+function boundary(ctx,mask,color="#fff",width=size,height=size,traceScale=scale,animateTrace=true) {
   const plane=ctx.canvas;
-  const outline={edges:perimeter(mask),color,alpha:ctx.globalAlpha};
-  if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const outline={edges:perimeter(mask,width,height),color,alpha:ctx.globalAlpha};
+  const reduced=typeof window==="undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  if(animateTrace && !reduced) {
     if(!traces.has(plane)) {
       const under=canvas(plane.width);
       under.getContext("2d").drawImage(plane,0,0);
-      traces.set(plane,{under,lines:[]});
+      traces.set(plane,{under,lines:[],scale:traceScale});
     }
     traces.get(plane).lines.push(outline);
   }
@@ -108,7 +109,7 @@ export function traceFrame(plane,fraction) {
   trace.frame??=canvas(plane.width);
   const ctx=trace.frame.getContext("2d");
   ctx.drawImage(trace.under,0,0);
-  ctx.save();ctx.scale(scale,scale);
+  ctx.save();ctx.scale(trace.scale,trace.scale);
   for(const line of trace.lines)stroke(ctx,line,fraction);
   ctx.restore();
   return trace.frame;
@@ -201,5 +202,130 @@ export function paintSlice(images,model,view,layers,opacity,color) {
     ctx.globalAlpha=1;
   }
   if(!binary && (view==="reference" || layers.outline)) boundary(ctx,images.truth);
+  return plane;
+}
+
+export function loadImageElement(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Image decode failed"));
+    img.src = src;
+  });
+}
+
+export function squareRasterFromImage(img, maxSide = 2048) {
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  const side = Math.max(width, height, 1);
+  const dim = Math.min(side, maxSide);
+  const ratio = dim / side;
+  const out = canvas(dim);
+  const ctx = out.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, dim, dim);
+  ctx.drawImage(
+    img,
+    (side - width) * ratio / 2,
+    (side - height) * ratio / 2,
+    width * ratio,
+    height * ratio
+  );
+  return { canvas: out, dim, width, height, native: width === size && height === size };
+}
+
+export function extractBinaryMask(maskCanvas) {
+  const dim = maskCanvas.width;
+  const { data } = maskCanvas.getContext("2d").getImageData(0, 0, dim, dim);
+  const binary = new Uint8Array(dim * dim);
+  for (let i = 0; i < binary.length; i++) {
+    const j = i * 4;
+    binary[i] = data[j] >= 128 || data[j + 1] >= 128 || data[j + 2] >= 128 ? 1 : 0;
+  }
+  return binary;
+}
+
+function tintMask(binary, dim, color) {
+  const layer = canvas(dim);
+  const ctx = layer.getContext("2d");
+  const frame = ctx.createImageData(dim, dim);
+  for (let i = 0; i < binary.length; i++) {
+    if (!binary[i]) continue;
+    const j = i * 4;
+    frame.data[j] = 255;
+    frame.data[j + 1] = 255;
+    frame.data[j + 2] = 255;
+    frame.data[j + 3] = 255;
+  }
+  ctx.putImageData(frame, 0, 0);
+  if (color && color !== "#fff" && color !== "#ffffff") {
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, dim, dim);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  return layer;
+}
+
+function innerBoundaryBinary(binary, dim) {
+  const edge = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    if (!binary[i]) continue;
+    const x = i % dim;
+    const y = Math.floor(i / dim);
+    if (x === 0 || x === dim - 1 || y === 0 || y === dim - 1
+        || !binary[i - 1] || !binary[i + 1] || !binary[i - dim] || !binary[i + dim]) {
+      edge[i] = 1;
+    }
+  }
+  return edge;
+}
+
+export function paintUploadedSlice({
+  scanCanvas,
+  maskData,
+  view,
+  showPrediction = true,
+  opacity = 85,
+  color = "#38BDF8",
+  levels = { width: 255, level: 127.5 },
+  baseCanvas = null,
+  animateTrace = true,
+}) {
+  const dim = scanCanvas?.width || maskData?.dim || size;
+  const drawScale = Math.max(1, Math.min(4, Math.floor(1024 / dim)));
+  if (view === "original") {
+    return baseCanvas || (scanCanvas ? adjustScan(scanCanvas, levels) : null);
+  }
+  if (view === "mask" || !scanCanvas) {
+    if (!maskData?.binary) return null;
+    const plane = canvas(dim * drawScale);
+    const ctx = plane.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, plane.width, plane.height);
+    ctx.drawImage(tintMask(maskData.binary, maskData.dim, "#fff"), 0, 0, plane.width, plane.height);
+    return plane;
+  }
+  const plane = canvas(dim * drawScale);
+  const ctx = plane.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(drawScale, drawScale);
+  ctx.drawImage(baseCanvas || adjustScan(scanCanvas, levels), 0, 0, dim, dim);
+  if (showPrediction && maskData?.binary && opacity > 0) {
+    ctx.globalAlpha = opacity / 100;
+    const maskDim = maskData.dim;
+    ctx.drawImage(tintMask(maskData.binary, maskDim, color), 0, 0, dim, dim);
+    if (maskDim === dim) {
+      if (dim <= 512) {
+        boundary(ctx, maskData.binary, color, dim, dim, drawScale, animateTrace);
+      } else {
+        ctx.drawImage(tintMask(innerBoundaryBinary(maskData.binary, dim), dim, color), 0, 0, dim, dim);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
   return plane;
 }

@@ -90,7 +90,7 @@
  .lab .lab-tools:has(.lab-expand)>div {flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0}
  .lab .lab-tools:has(.lab-expand)>div>button {font-size:12px;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:4px 2px;line-height:1.2}
  .lab .lab-tools:has(.lab-expand) .lab-expand {position:static;width:32px}
- .lab .lab-tools[data-saved=false]>div>span,.lab .lab-tools[data-saved=false] .ea-tab {grid-column:1/-1}
+ .lab .lab-tools[data-modes=false]>div>span,.lab .lab-tools[data-modes=false] .ea-tab {grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce) {
  .lab .ea *,.lab .lab-tools button {animation:none!important;transition:none!important}

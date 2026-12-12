@@ -43,10 +43,23 @@
 .ws-label .model-mark[data-model=unet] {background:#38BDF8}
 .ws-label .model-mark[data-model=attention_unet] {background:#F59E0B}
 .ws-label .model-mark[data-model=resnet_unet] {background:#34D399}
-.ws-tile,.ws-plane>img {max-width:100%;aspect-ratio:1;position:relative;overflow:hidden;display:block;width:100%;object-fit:contain;user-select:none}
+.ws-tile,.ws-plane>img,.ws-stack {max-width:100%;aspect-ratio:1;position:relative;overflow:hidden;display:block;width:100%;object-fit:contain;user-select:none}
 .ws-tile {touch-action:pan-y}
-.ws-planes[data-count="1"] .ws-tile,.ws-plane>img,.ws-planes[data-count="2"] .ws-tile {width:min(100%,max(430px,58dvh))}
+.ws-planes[data-count="1"] .ws-tile,.ws-plane>img,.ws-planes[data-count="1"] .ws-stack,.ws-planes[data-count="2"] .ws-tile {width:min(100%,max(430px,58dvh))}
 .ws-planes:is([data-count="3"],[data-count="4"]) .ws-tile {width:min(100%,max(245px,28dvh))}
+.ws-stack>img,.ws-stack-mask,.comparison-frame .comparison-image,.comparison-mask-layer {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.ws-stack-mask,.comparison-mask-layer {pointer-events:none;background:var(--model-color);mask-size:contain;-webkit-mask-size:contain;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;mask-position:center;-webkit-mask-position:center;mask-mode:luminance}
+.comparison-controls {display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}
+.comparison-modes {display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--surface);border:1px solid var(--edge);border-radius:10px}
+.comparison-modes button {border:0;background:none;color:var(--muted);font:500 13px/1.25 var(--sans);min-height:32px;padding:4px 10px;border-radius:7px}
+.comparison-modes button:hover {color:var(--ink);background:var(--raised)}
+.comparison-modes button[aria-pressed=true] {background:var(--ink);color:var(--paper)}
+.comparison-opacity {display:flex;align-items:center;gap:8px;font:450 13px/1.4 var(--sans);color:var(--muted)}
+.comparison-opacity input[type=range] {width:96px;accent-color:var(--ink)}
+.comparison-opacity span {font:500 12px var(--mono);color:var(--ink);min-width:4ch;text-align:right}
+.comparison-frame {position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:10px;background:#020305}
+.comparison-frame .comparison-image {aspect-ratio:1;background:#020305}
+.comparison-frame canvas.comparison-image {display:block;image-rendering:pixelated}
 .ws-tile canvas {display:block;width:100%;height:100%;image-rendering:pixelated;outline-offset:-3px}
 .ws-tile[data-pan=true],.ws-tile[data-ruler=true],.ws-tile[data-wipe=true] {touch-action:none}
 .ws-tile[data-pan=true] canvas {cursor:grab;touch-action:none}
@@ -62,15 +75,15 @@
 .lab .ws:fullscreen,.lab .ws .lab-full[open] {width:100vw;height:100dvh;max-width:none;max-height:none;overflow:auto;border:0;border-radius:0;align-items:stretch;background:var(--surface)}
 .ws[data-expanded=true] .ws-header {flex:none;position:sticky;top:0;z-index:10}
 .ws[data-expanded=true] .lab-tools .lab-expand {margin-left:auto}
-.ws[data-expanded=true] .ws-planes:is([data-count="1"],[data-count="2"]) .ws-tile {width:min(100%,max(380px,100dvh - 274px))}
+.ws[data-expanded=true] .ws-planes:is([data-count="1"],[data-count="2"]) .ws-tile,.ws[data-expanded=true] .ws-planes[data-count="1"] .ws-stack {width:min(100%,max(380px,100dvh - 274px))}
 .ws[data-expanded=true] .ws-planes:is([data-count="3"],[data-count="4"]) .ws-tile {width:min(100%,max(215px,50dvh - 197px))}
 .ws[data-expanded=true] .ea-film {max-width:min(100%,max(380px,100dvh - 310px))}
 .ws .ea-film {display:grid;place-items:center}
 .ws .ws-grid-options button:disabled {opacity:1}
 @container workbench (max-width:740px) {
  .lab .ws .lab-tools {display:flex;align-items:start;padding:7px;gap:5px}
- .lab .ws .lab-tools[data-saved=true]>div {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1;gap:3px}
- .lab .ws .lab-tools[data-saved=true]>div>button:not(.lab-expand) {padding:5px 2px;min-width:0;white-space:normal;font-size:12px;overflow-wrap:anywhere;min-height:33px}
+ .lab .ws .lab-tools:is([data-saved=true],[data-modes=true])>div {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1;gap:3px}
+ .lab .ws .lab-tools:is([data-saved=true],[data-modes=true])>div>button:not(.lab-expand) {padding:5px 2px;min-width:0;white-space:normal;font-size:12px;overflow-wrap:anywhere;min-height:33px}
  .lab .ws .lab-tools .ea-tab {grid-column:span 2}
  .ws :is(.ws-tools,.ws-measure,.ws-levels,.ws-layers,.ws-grid-options,.ws-source){padding:8px;gap:6px}
  .ws .ws-tools button,.ws .ws-grid-options button,.ws .ws-layers button {font-size:12px;padding:6px 8px;gap:5px}
@@ -88,7 +101,7 @@
  .ws .ws-tools {display:grid;grid-template-columns:auto auto 1fr}
  .ws .ws-tools .ws-explain {grid-column:span 2;grid-row:2}
  .ws .ws-tools button.ws-save {margin:0}
- .lab .ws .lab-tools[data-saved=true]>div>button:not(.lab-expand) {font-size:11px}
+ .lab .ws .lab-tools:is([data-saved=true],[data-modes=true])>div>button:not(.lab-expand) {font-size:11px}
  .lab .ws[data-expanded=true] .lab-tools .lab-expand {flex:none;font-size:12px;gap:4px}
  .ws .ws-levels,.ws .ws-measure {padding-block:5px;gap:4px}
  .ws .ws-levels button,.ws .ws-measure button {min-height:30px;font-size:12px}
