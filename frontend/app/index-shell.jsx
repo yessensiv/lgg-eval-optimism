@@ -141,7 +141,7 @@ function Disclaimer({ className = "" }) {
   </aside>;
 }
 
-export function IndexShell({ section, workspace, selection, scopeLabel, refresh, apiFallback, busy, children }) {
+export function IndexShell({ section, workspace, presentation, selection, scopeLabel, refresh, apiFallback, busy, children }) {
   const { t } = useLanguage();
   const activeIndex = Math.max(0, sections.findIndex(([id]) => id === section));
   const dialog = useRef(null);
@@ -168,10 +168,11 @@ export function IndexShell({ section, workspace, selection, scopeLabel, refresh,
       <div className="ix-rail" aria-label={t("Study index")}>
         <Wordmark/>
         <div className="ix-shortcuts">
-          <a href="#workspace" aria-current={workspace ? "page" : undefined}><ScanLine size={17}/>{t("Segmentation")}</a>
+          <a href="#workspace" aria-current={workspace ? "page" : undefined}><ScanLine size={17}/><span>{t("Segmentation")}</span></a>
           <a href="#study-metrics">{t("Results")}</a>
           <a href="#report" aria-current={section==="report"?"page":undefined}>{t("Report & Export")}</a>
         </div>
+        {presentation}
         <div className="ix-tools">
           <ReportContext {...context}/>
           <LanguageSelect/>

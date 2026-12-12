@@ -14,6 +14,7 @@ import "./cohort.css";
 import "./error-analysis.css";
 import "./science.css";
 import "./workstation.css";
+import "./presentation.css";
 import { ThemeHead } from "./theme-head";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";

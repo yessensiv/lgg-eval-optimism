@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { SECTIONS, sectionFromHash } from "../lib/sections.mjs";
 import { SOURCE_FILES } from "../lib/source-catalog.mjs";
 import { overviewData, reportSeedScope, seedScope } from "../lib/overview-data.mjs";
+import { PresentationLauncher } from "./presentation-launcher";
 import { IndexShell } from "./index-shell";
 import { Overview } from "./overview";
 import { useLanguage } from "./language";
@@ -64,7 +65,8 @@ export default function StudyDashboard({ initialResource = null }) {
   const next = SECTIONS[SECTIONS.findIndex(([key])=>key===section) + 1];
   const nextLink = detail ? (anchor==="workspace" ? ["study-metrics","Study results"] : ["workspace","MRI segmentation"]) :
     next ? next.slice(1) : ["workspace","MRI segmentation"];
-  return <IndexShell workspace={anchor === "workspace"} section={section} selection={selection} scopeLabel={railScope}
+  return <IndexShell presentation={<PresentationLauncher report={report} view={view} digest={digest} busy={busy}
+    onModel={setModel} initialFold={folds[protocol] ?? 0}/>} workspace={anchor === "workspace"} section={section} selection={selection} scopeLabel={railScope}
     refresh={refresh} apiFallback={Boolean(apiReport)} busy={busy}>
     {section === "evaluation" && !detail &&
       <Overview protocol={protocol} onProtocol={setProtocol} report={report} view={view} scope={scope} onModel={setModel} busy={busy}
