@@ -1,4 +1,7 @@
-export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+export const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  (typeof window !== "undefined" ? "/api/backend" : (process.env.BACKEND_URL || "http://127.0.0.1:8000"))
+).replace(/\/+$/, "");
 export const MODEL_NAMES = Object.freeze(["unet", "resnet_unet", "attention_unet"]);
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 

@@ -117,3 +117,82 @@ test("transport, validation, response decoding and missing checkpoints give clea
   fetch.mock.mockImplementation(async () => { throw abort; });
   await assert.rejects(getHealth(), (error) => error === abort);
 });
+
+test("backend proxy route resolves BACKEND_URL cleanly and handles unreachable or unconfigured backends", async (t) => {
+  const { GET, POST, resolveBackendUrl } = await import("../app/api/backend/[...path]/route.js");
+
+  assert.deepEqual(resolveBackendUrl({}), {
+    configured: true,
+    url: "http://127.0.0.1:8000",
+    status: 200,
+    detail: null,
+  });
+  assert.deepEqual(resolveBackendUrl({ BACKEND_URL: "https://space.hf.space/" }), {
+    configured: true,
+    url: "https://space.hf.space",
+    status: 200,
+    detail: null,
+  });
+  assert.equal(resolveBackendUrl({ VERCEL: "1", NEXT_PUBLIC_API_URL: "/api/backend" }).configured, false);
+  assert.equal(resolveBackendUrl({ VERCEL: "1" }).status, 503);
+  assert.equal(resolveBackendUrl({ BACKEND_URL: "ftp://invalid.example" }).status, 500);
+
+  const notFound = await GET(new Request("http://localhost/api/backend/unknown"), { params: { path: ["unknown"] } });
+  assert.equal(notFound.status, 404);
+  assert.match((await notFound.json()).detail, /Unknown backend endpoint/);
+
+  const wrongMethod = await POST(new Request("http://localhost/api/backend/health", { method: "POST" }), { params: { path: ["health"] } });
+  assert.equal(wrongMethod.status, 405);
+
+  const originalEnv = { ...process.env };
+  t.after(() => {
+    for (const key of ["BACKEND_URL", "NEXT_PUBLIC_API_URL", "VERCEL"]) {
+      if (originalEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = originalEnv[key];
+    }
+  });
+
+  delete process.env.BACKEND_URL;
+  delete process.env.NEXT_PUBLIC_API_URL;
+  process.env.VERCEL = "1";
+  const unconfigured = await GET(new Request("http://localhost/api/backend/health"), { params: { path: ["health"] } });
+  assert.equal(unconfigured.status, 503);
+  assert.match((await unconfigured.json()).detail, /BACKEND_URL/);
+
+  delete process.env.VERCEL;
+  process.env.BACKEND_URL = "https://remote-study.example/";
+  const fetchMock = t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (String(url).includes("/health")) {
+      assert.equal(url, "https://remote-study.example/health?check=1");
+      assert.equal(init.method, "GET");
+      return Response.json({ ...common, status: "ok", loaded_models: [], unavailable_models: {}, demo_models: {} });
+    }
+    assert.equal(url, "https://remote-study.example/predict?model=unet");
+    assert.equal(init.method, "POST");
+    return Response.json(prediction);
+  });
+
+  const okHealth = await GET(new Request("http://localhost/api/backend/health?check=1"), { params: { path: ["health"] } });
+  assert.equal(okHealth.status, 200);
+  assert.equal((await okHealth.json()).status, "ok");
+
+  const form = new FormData();
+  form.append("file", file, file.name);
+  const req = new Request("http://localhost/api/backend/predict?model=unet", { method: "POST", body: form });
+  const okPredict = await POST(req, { params: { path: ["predict"] } });
+  assert.equal(okPredict.status, 200);
+  assert.equal((await okPredict.json()).model, "unet");
+
+  fetchMock.mock.mockImplementation(async () => new Response("<html>Bad Gateway</html>", {
+    status: 502,
+    headers: { "content-type": "text/html" },
+  }));
+  const badGateway = await GET(new Request("http://localhost/api/backend/health"), { params: { path: ["health"] } });
+  assert.equal(badGateway.status, 502);
+  assert.match((await badGateway.json()).detail, /unexpected response/i);
+
+  fetchMock.mock.mockImplementation(async () => { throw new TypeError("ECONNREFUSED"); });
+  const unreachable = await GET(new Request("http://localhost/api/backend/metrics"), { params: { path: ["metrics"] } });
+  assert.equal(unreachable.status, 503);
+  assert.match((await unreachable.json()).detail, /Could not reach the study API/);
+});

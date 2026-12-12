@@ -1,3 +1,11 @@
 /review/
 /PHASE-1.md
 /debug.log
+/node_modules/
+/.next/
+/.next-dashboard/
+/out/
+/pages-site/out/
+.env*.local
+*.tsbuildinfo
+npm-debug.log*

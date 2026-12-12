@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.next-dashboard/
+out/
+pages-site/out/
+debug.log
+.env*.local
+*.tsbuildinfo

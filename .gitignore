@@ -41,6 +41,20 @@ Thumbs.db
 node_modules/
 .next/
 /frontend/.next-dashboard/
+/frontend/pages-site/out/
 out/
 *.tsbuildinfo
 npm-debug.log*
+debug.log
+
+# Motion video captures, rendered video, audio, and local deps
+/motion-video/node_modules/
+/motion-video/.cache/
+/motion-video/out/
+!/motion-video/out/.gitkeep
+/motion-video/public/captures/
+!/motion-video/public/captures/.gitkeep
+/motion-video/public/audio/
+!/motion-video/public/audio/.gitkeep
+*.mp4
+*.mp3
