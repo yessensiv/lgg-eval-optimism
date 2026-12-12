@@ -18,7 +18,7 @@
 .study-chapter :is(.editorial-card,.chart-card,.reason-card,.report-paper>header) {border-top:1px solid var(--line-strong);padding:32px 0}
 .data-stage {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5%;margin-bottom:52px}
 .data-stage figure {position:relative;height:clamp(270px,26vw,400px);margin:0;overflow:hidden;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--blue) 12%,var(--paper)),var(--paper) 78%)}
-.data-stage .axial-view {height:86%;margin-top:4px}
+.data-stage .axial-view {height:calc(100% - 66px);margin-top:4px}
 .data-stage figcaption {position:absolute;bottom:9px;width:100%;padding:0 12px;text-align:center;text-wrap:balance;font:400 12px/1.3 var(--sans);color:var(--muted)}
 .study-chapter .eda-grid {gap:5%;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
 .study-chapter .instrument-icon {display:none}
@@ -26,7 +26,16 @@
 .study-chapter .chart-switch {border:0;border-radius:22px;padding:4px}
 .study-chapter .chart-switch button {border-radius:19px;background:none;padding:7px 16px;border:0}
 .study-chapter .chart-switch button[aria-pressed=true] {color:var(--paper);background:var(--ink)}
-.study-chapter .mix-legend button {padding:16px 0;border-radius:0;border:0;border-bottom:1px solid var(--line);font-size:14px}
+.mix-chart {container-type:inline-size}
+.mix-chart .mix-center {inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(108px,52cqw);text-align:center}
+.mix-chart .mix-center strong {font:600 min(26px,12cqw)/1.18 var(--mono);letter-spacing:-.04em}
+.mix-chart .mix-center span {font:400 12px/1.3 var(--sans);text-wrap:balance}
+.study-chapter .mix-legend button {padding:13px 11px;min-height:48px;border:1px solid transparent;border-radius:9px;background:transparent;font:400 14px/1.4 var(--sans);transition:background-color .16s,border-color .16s}
+.study-chapter .mix-legend button span {overflow-wrap:anywhere}
+.study-chapter .mix-legend button:is(:hover,:focus-visible,[aria-pressed=true]) {color:var(--ink);background:var(--raised);border-color:var(--line-strong)}
+.study-chapter .mix-legend button[aria-pressed=true] {outline:none;box-shadow:inset 3px 0 var(--ink)}
+.study-chapter .mix-legend button:focus-visible {outline:2px solid var(--ink);outline-offset:1px}
+.study-chapter .mix-legend button:is(:hover,:focus-visible,[aria-pressed=true]) small {color:inherit}
 .study-chapter .split-grid article {padding:20px;border:0;border-radius:12px}
 .study-chapter .pipeline-symbol {border-radius:50%}
 .architecture-picker {display:flex;align-items:center;flex-wrap:wrap;gap:8px}

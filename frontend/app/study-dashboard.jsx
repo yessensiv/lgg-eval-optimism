@@ -68,7 +68,7 @@ export default function StudyDashboard({ initialResource = null }) {
       model={view.model || model} onModel={setModel} selection={selection} index={index} live={live} refreshKey={refreshKey}/></div>}
     {section !== "evaluation" && <div className="study-chapter" id={section}>
       {section === "data" && <DataSection report={report} index={index}/>}
-      {section === "architectures" && <ArchitectureSection report={report} source={source}/>}
+      {section === "architectures" && <ArchitectureSection report={report} digest={hasUploadedTables ? selection.upload.digest : selection.bundle?.digest}/>}
       {section === "rationale" && <RationaleSection report={report} source={source}/>}
       {section === "report" && <ReportSection report={report} source={source}/>}
       {section === "code" && <CodeExplorer file={file} onFile={next => {window.location.hash = "code?file=" + next;}}/>}

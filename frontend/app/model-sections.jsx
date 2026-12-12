@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowDownUp, ArrowUpRight, Binary, GitBranch } from "lucide-react";
-import { ARCHITECTURES, baseWidth, parameterCount } from "../lib/architecture.mjs";
+import { ARCHITECTURES, baseWidth, encoderInitialization, parameterCount } from "../lib/architecture.mjs";
 import { overviewData, seedScope, sourceLabel } from "../lib/overview-data.mjs";
 import { MODELS, PROTOCOLS } from "../lib/study.mjs";
 import { SERIES } from "../lib/visuals.mjs";
@@ -35,14 +35,6 @@ function NetworkDiagram({ model }) {
   </div>;
 }
 
-function initialization(model, report, t) {
-  if (model !== "resnet_unet") return t("From scratch");
-  const weights = report?.config?.training?.encoder_weights;
-  if (weights === null) return t("From scratch");
-  if (!weights) return t("Optional ImageNet encoder");
-  return /imagenet|default/i.test(weights) ? t("ImageNet encoder requested") : String(weights);
-}
-
 function ContrastBadge({ report, model, source }) {
   const { t, points } = useLanguage();
   if (!report?.models.includes(model)) return null;
@@ -54,7 +46,7 @@ function ContrastBadge({ report, model, source }) {
   </div>;
 }
 
-export function ArchitectureSection({ report, source }) {
+export function ArchitectureSection({ report, digest }) {
   const { t, integer } = useLanguage();
   const width = baseWidth(report);
   const all = Object.entries(ARCHITECTURES);
@@ -67,7 +59,6 @@ export function ArchitectureSection({ report, source }) {
       <NetworkDiagram model={model}/>
       <div className="model-card-body"><h2>{t(s.skip)}</h2><p>{t(s.bias)}</p>
         <div className="parameter-readout"><span><Binary size={14}/> {t("Trainable parameters")}</span><strong>{integer.format(parameterCount(model,width))}</strong></div>
-        <ContrastBadge report={report} source={source} model={model}/>
       <a className="model-source" href={"#code?file=ml/models/"+model+".py"}>{model}.py <ArrowUpRight size={14}/></a></div>
     </article>)}
     <section className="figure-card editorial-card architecture-table"><h2>{t("Architecture comparison")}</h2>
@@ -77,9 +68,11 @@ export function ArchitectureSection({ report, source }) {
           <th scope="row">{t(label)}</th>{all.map(([m,s])=><td key={m}>{t(s[key])}</td>)}</tr>)}
           <tr><th scope="row">{t("Encoder channels")}</th>{all.map(([m])=><td key={m}>
             {m==="resnet_unet" ? "64 → 128 → 256 → 512" : [1,2,4,8,16].map(k=>k*width).join(" → ")}</td>)}</tr>
-          <tr><th scope="row">{t("Initialization")}</th>{all.map(([m])=><td key={m}>{initialization(m,report,t)}</td>)}</tr>
+          <tr><th scope="row">{t("Initialization")}</th>{all.map(([m])=><td key={m}>{t(encoderInitialization(m,digest))}</td>)}</tr>
           <tr><th scope="row">{t("Trainable parameters")}</th>{all.map(([m])=><td key={m}>{integer.format(parameterCount(m,width))}</td>)}</tr>
         </tbody></table></div>
+      {encoderInitialization("resnet_unet",digest) === "Pretrained ImageNet encoder used" &&
+        <p className="table-footnote">{t("ResNet34 U-Net changes both the architecture and ImageNet pretraining. Their individual effects cannot be separated.")}</p>}
       <p className="table-footnote">{t("Each decoder block projects with a 1×1 convolution, resizes to the skip grid by nearest neighbour, concatenates features and applies two 3×3 convolutions.")}</p>
       <p className="table-footnote">{t("Attention gates add projected skip and decoder features, then use ReLU and a sigmoid to weight each skip location.")}</p>
     </section></section>;

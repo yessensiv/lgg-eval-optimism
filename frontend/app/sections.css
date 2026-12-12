@@ -53,7 +53,6 @@
 .pipeline-list p,.split-grid p,.model-grid p { font-size:13px; color:var(--secondary); }
 .pipeline-list h3 code { margin-left:8px; font:12px var(--mono); }.source-link { display:inline-block; font:12px var(--mono); margin-top:10px; }
 .diagram-legend { display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:12px; }
-.diagram-legend i { width:9px; height:9px; margin-left:6px; }.train { background:#438579; }.val { background:#dcb777; }.test { background:#7087a7; }
 .split-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:23px 0 8px; }
 .split-grid article { padding:10px 12px; border-inline-start:1px solid var(--line); }
 .split-graphic,.network-diagram { width:100%; height:auto; }.split-graphic { margin:12px 0; }

@@ -2,7 +2,7 @@
 
 import { validSeed } from "../lib/overview-data.mjs";
 import { useEffect, useRef, useState } from "react";
-import { ImageUp, Image as ImageIcon, Layers3, ScanLine } from "lucide-react";
+import { ChevronDown, ImageUp, Image as ImageIcon, Layers3, ScanLine } from "lucide-react";
 import { MODEL_NAMES, validateFile } from "../lib/api.mjs";
 import { checkpointSites, runSliceModels, uploadWarnings, weightLabel } from "../lib/predictions.mjs";
 import { MODELS as LABELS } from "../lib/study.mjs";
@@ -238,7 +238,7 @@ export default function UploadWorkspace({ health, retry }) {
       </SliceViewer>
       <aside className="lab-panel" key={example?"saved":"new"}>
         {example ? <>
-          <Examples sample={sample} onSample={selectExample} model={exampleModel}
+          <Examples served={loaded.includes(exampleModel) ? inventory?.[exampleModel] : null} sample={sample} onSample={selectExample} model={exampleModel}
             onModel={name=>{setExampleModel(name);revealScan();if(["original","reference"].includes(sampleView))setSampleView("overlay");}}/>
           {IS_PUBLICATION && <UploadAvailability/>}
         </> : <>
@@ -259,9 +259,12 @@ export default function UploadWorkspace({ health, retry }) {
             aria-label={t("Remove selected slice")} onClick={()=>chooseFile(null)}>×</button></div>}
           {fileError && <p role="alert">{diagnostic(fileError)}</p>}
           <div className="lab-step"><span>02</span><h2><label htmlFor="model-select">{t("Choose a model")}</label></h2></div>
-          <select id="model-select" value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setView("wipe");}}>
-            {MODEL_NAMES.map(name=><option key={name} value={name}>{LABELS[name]}</option>)}
-          </select>
+          <div className="lab-select">
+            <select id="model-select" value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setView("wipe");}}>
+              {MODEL_NAMES.map(name=><option key={name} value={name}>{LABELS[name]}</option>)}
+            </select>
+            <ChevronDown aria-hidden="true" size={17}/>
+          </div>
           <UploadAvailability health={health} retry={retry}/>
           {meta?.purpose==="demo" && <p>{weightLabel(meta,language)}</p>}
           {meta?.dataset==="synthetic" && <p>{t("Trained on artificial images. A real MRI may produce an inaccurate contour.")}</p>}

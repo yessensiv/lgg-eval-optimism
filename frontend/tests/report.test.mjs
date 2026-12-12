@@ -42,6 +42,15 @@ test("partial or wrong-cohort evidence produces pending metrics, not scores from
   }
   assert.throws(()=>assembleReport({...log,models:["unknown"]}));
 });
+test("revision keeps explicit clean and dirty states distinct from an absent flag", () => {
+  for (const flag of [true, false, undefined]) {
+    const report = assembleReport({ ...log, git_hash: "abc123", git_dirty: flag }, fixtureTables());
+    const revision = "abc123 · " + (flag === undefined ? "dirty state not recorded" : "git_dirty = " + flag);
+    assert.deepEqual(reportDocument(report).metadata.at(-1), ["Revision", revision]);
+    assert.ok(markdownExport(report).includes(revision));
+  }
+});
+
 test("Markdown, printable tables and CSV preserve report-specific figures, precision and verification", () => {
   const r=fixtureReport();
   for (const language of ["en", "ru", "kk"]) {
@@ -57,7 +66,7 @@ test("Markdown, printable tables and CSV preserve report-specific figures, preci
   const doc=reportDocument(r);
   assert.equal(doc.metrics.rows.length,4); assert.equal(doc.contrasts.rows.length,3);
   const md=markdownExport(r);
-  for (const token of ["0.750", "95%", "2.00 × 10⁻⁶", "Manifest-verified folds: 4", "a".repeat(64)]) assert.ok(md.includes(token),token);
+  for (const token of ["0.750", "95%", "< 0.0001", "Manifest-verified folds: 4", "a".repeat(64)]) assert.ok(md.includes(token),token);
   assert.match(markdownExport(r,"ru"),/Парные контрасты/);
   const localized = reportDocument(r, "ru");
   assert.equal(localized.metadata[0][1], "Когорта МРТ TCGA–LGG");

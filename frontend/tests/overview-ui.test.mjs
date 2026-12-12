@@ -38,7 +38,7 @@ test("Kazakh estimates use decimal commas even on browsers without Kazakh number
 
 test("all overview and index messages resolve in each language with no unfilled values", async () => {
   const keys = new Set(messages.map(row => row[0]));
-  for (const filename of ["overview.jsx", "index-shell.jsx", "protocol-scale.jsx", "atlas.jsx", "report-section.jsx", "model-sections.jsx", "cohort-charts.jsx", "cohort-panels.jsx", "evaluation-charts.jsx", "data-section.jsx"]) {
+  for (const filename of ["overview.jsx", "index-shell.jsx", "protocol-scale.jsx", "atlas.jsx", "report-section.jsx", "model-sections.jsx", "cohort-charts.jsx", "cohort-panels.jsx", "evaluation-charts.jsx", "data-section.jsx", "slice-viewer.jsx"]) {
     const source = await readFile(new URL("../app/" + filename, import.meta.url), "utf8");
     for (const [, key] of source.matchAll(/\bt\("([^"]+)"/g)) assert.ok(keys.has(key), key);
   }
@@ -100,12 +100,30 @@ test("the scale plots each reported model, labels the selected series and measur
     assert.deepEqual(buttons.filter(b => b.getAttribute("aria-pressed") === "true").map(b => b.textContent), [MODELS[model]]);
     assert.equal(scale.querySelectorAll(".ps-line").length, report.models.length);
     assert.deepEqual(scale.querySelectorAll(".ps-node b").map(b => b.textContent), values.map(format.score));
+    // A label on a close cluster must sit beyond every marker on that side.
+    for (const [i, node] of scale.querySelectorAll('.ps-series[data-active="true"] .ps-node').entries()) {
+      const column = Object.values(scores).map(row => 100 * (1 - row[i]));
+      const anchor = Number(node.getAttribute("style").match(/--label-y:([\d.]+)%/)[1]);
+      const edge = node.getAttribute("data-below") === "true" ? Math.max(...column) : Math.min(...column);
+      assert.ok(Math.abs(anchor - edge) < 1e-9);
+    }
     const gap = Number(scale.querySelector(".ps-bracket").getAttribute("data-value"));
     assert.ok(Math.abs(gap - 100 * (values[0] - values[1])) < 1e-9);
-    assert.match(group("Axis range").querySelector('[aria-pressed="true"]').textContent, /0\.50–0\.95/);
+    assert.equal(group("Axis range").querySelector('[aria-pressed="true"]').textContent, "0–1");
+    assert.match(group("Axis range").textContent, /Focus \(0\.50–0\.95\)/);
     assert.equal(group("Display units").querySelector('[aria-pressed="true"]').textContent, "0.xxx");
     assert.deepEqual(group("Protocol").querySelectorAll("button").map(b => b.textContent), PROTOCOLS.map(p => p.key));
   }
+});
+
+test("the threshold in the KPI retains the Holm family and has no extra equality sign", () => {
+  const report = fixtureReport();
+  report.contrasts[0].holm_family_size = report.contrasts.length;
+  const page = renderOverview(report, {language:"ru"});
+  const details = page.querySelector(".ov-kpi-detail").textContent;
+  assert.match(details, /Holm < 0,0001/);
+  assert.ok(details.includes("семейство = " + report.contrasts.length));
+  assert.match(page.querySelector(".ov-headline").textContent, /пунктов Dice/);
 });
 
 test("the hero uses paired inference while the metric strip uses the four pooled scores", () => {

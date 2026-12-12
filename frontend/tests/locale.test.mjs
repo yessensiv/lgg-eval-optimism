@@ -38,10 +38,10 @@ test("scientific numbers and permutation bounds keep the same meaning in every l
     const separator = language === "en" ? "." : ",";
     assert.equal(f.score(0.25), "0" + separator + "250");
     assert.equal(f.score(null), "—");
-    assert.equal(f.permutationProbability(0.0006, 4999, 3), "< 0" + separator + "001");
+    assert.equal(f.permutationProbability(0.00006, 49999, 3), "< 0" + separator + "0001");
     assert.equal(f.permutationProbability(0.03, 99, 3),
       translate(language, "≤ {value} (permutation floor)", { value: "0" + separator + "03" }));
-    assert.equal(f.probability(0.000012), "1" + separator + "20 × 10⁻⁵");
+    assert.equal(f.probability(0.000012), "< 0" + separator + "0001");
     assert.equal(f.permutationProbability(0.03125, 319, 3), "0" + separator + "03125");
   }
 });

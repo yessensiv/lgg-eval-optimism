@@ -15,14 +15,18 @@ test("a reversed two-sided contrast negates the difference and exchanges interva
   assert.equal(orientedContrast([{ ...row, n_matched: 0 }], "unet", "B", "B_matched"), null);
 });
 
-test("missing values, observed zeros and very small probabilities stay distinct", () => {
+test("missing probabilities stay distinct from values below the display limit", () => {
   assert.notEqual(score(null), score(0));
   assert.notEqual(probability(null), probability(0));
-  assert.equal(probability(0.000012), "1.20 × 10⁻⁵");
+  assert.equal(probability(0.000012), "< 0.0001");
+  assert.equal(probability(0.0001), "0.0001");
+  assert.equal(probability(0.0002), "0.0002");
 });
 
-test("only permutation minima are displayed as bounds for the selected Holm family", () => {
-  assert.equal(permutationProbability(3 / 5000, 4999, 3), "< 0.001");
+test("permutation bounds retain the selected Holm family and respect the display limit", () => {
+  assert.equal(permutationProbability(3 / 5000, 4999, 3), "≤ 0.0006 (permutation floor)");
+  assert.equal(permutationProbability(3 / 50000, 49999, 3), "< 0.0001");
+  assert.equal(permutationProbability(0.00008, 49999, 3), "< 0.0001");
   assert.equal(permutationProbability(1 / 1000, 2999, 3), "≤ 0.001 (permutation floor)");
   assert.equal(permutationProbability(3 / 100, 99, 3), "≤ 0.03 (permutation floor)");
   assert.equal(permutationProbability(1, 2, 5), "≤ 1 (permutation floor)");

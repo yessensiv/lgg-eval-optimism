@@ -183,7 +183,7 @@ export function assembleReport(manifest, tables = {}) {
       normalization: typeof config.normalization === "string" ? config.normalization : null,
       training: { base_channels: config.training?.base_channels, encoder_weights: config.training?.encoder_weights } },
     meta: { date_utc: typeof log.date_utc === "string" ? log.date_utc : null,
-      git_hash: typeof log.git_hash === "string" ? log.git_hash : null, git_dirty: log.git_dirty === true,
+      git_hash: typeof log.git_hash === "string" ? log.git_hash : null, git_dirty: typeof log.git_dirty === "boolean" ? log.git_dirty : null,
       presets: log.presets, seed: isCount(log.seed) ? log.seed : null,
       normalization: typeof config.normalization === "string" ? config.normalization : null,
       verification: verificationInfo(log.cohort_verification) },

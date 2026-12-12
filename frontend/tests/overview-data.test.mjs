@@ -80,10 +80,11 @@ test("intervals touching or crossing zero are neutral and a missing family size 
   }
 });
 
-test("small signed-rank p values retain their exponent without acquiring a permutation floor", () => {
-  assert.equal(formatHolm(2.123456e-17, "en"), "2.123 × 10⁻¹⁷");
+test("small signed-rank p values use a strict display bound, including reported zero", () => {
+  assert.equal(formatHolm(2.123456e-17, "en"), "< 0.0001");
   assert.match(formatHolm(0.0012345, "ru"), /0,001235/);
   assert.equal(formatHolm(null, "en"), "—");
-  assert.equal(formatHolm(0, "en"), "0");
+  assert.equal(formatHolm(0, "en"), "< 0.0001");
+  assert.equal(formatHolm(0.0001, "en"), "0.0001");
   assert.equal(formatHolm(1, "en"), "1");
 });

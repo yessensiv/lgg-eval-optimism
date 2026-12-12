@@ -1,4 +1,5 @@
 import { MODELS } from "./study.mjs";
+import parameters from "../public/study/model-parameters.json" with { type: "json" };
 
 export const ARCHITECTURES = {
   unet: { encoder: "Five double-convolution blocks", decoder: "Four upsampling blocks", skip: "Concatenation",
@@ -8,6 +9,16 @@ export const ARCHITECTURES = {
   resnet_unet: { encoder: "ResNet-34 residual encoder", decoder: "Five upsampling blocks", skip: "Feature and input skips",
     bias: "Residual features and transfer learning", rationale: "We compare Dice on held-out TSS groups. Both the residual encoder and ImageNet initialization change, so their contributions cannot be isolated." },
 };
+
+// This manifest aggregates run.json encoder_weights_used, not the requested config.
+export function encoderInitialization(model, digest) {
+  const entry = parameters.models[model];
+  if (digest !== parameters.reportSha256 || !(entry?.verifiedRunLogs > 0)) return "not recorded";
+  const used = entry.encoderWeightsUsed;
+  if (used === null) return "From scratch";
+  if (typeof used !== "string" || !used.trim()) return "not recorded";
+  return /imagenet/i.test(used) ? "Pretrained ImageNet encoder used" : used;
+}
 
 export function baseWidth(report) {
   const n = report?.config?.training?.base_channels;

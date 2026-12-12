@@ -15,18 +15,15 @@ const assignments = {
   A: [[0,1,2],[2,0,0],[0,2,1]], B: [[0,0,0],[1,1,1],[2,2,2]],
   B_matched: [[0,2,1],[2,0,0],[1,0,2]], C: [[0,0,0],[0,1,1],[2,2,2]],
 };
+const roles = ["train", "val", "test"];
 function SplitGraphic({ protocol }) {
-  const groups = assignments[protocol];
-  return <svg className="split-graphic" viewBox="0 0 200 38" aria-hidden="true">
-    {groups.map((units, i) => {
-      const width = 190/groups.length;
-      return <g key={i} transform={`translate(${5+i*width},4)`}>
-        <rect x="0" y="0" width={width-4} height="28" rx="3" fill="none" stroke="var(--line-strong)"/>
-        {units.map((role, j) => <rect key={j} x={4+j*(width-12)/units.length} y="5"
-          width={(width-12)/units.length-2} height="18" rx="1" className={["train","val","test"][role]} fill="currentColor"/>)}</g>;
-    })}
-  </svg>;
+  return <div className="split-graphic" aria-hidden="true">
+    {assignments[protocol].map((group, i) => <span key={i}>
+      {group.map((role, j) => <i key={j} className={roles[role]}/>)}
+    </span>)}
+  </div>;
 }
+
 export function DataSection({ report, index }) {
   const { t } = useLanguage();
   const stages = [Layers3, Expand, FlipHorizontal2, Blend];
@@ -40,7 +37,7 @@ export function DataSection({ report, index }) {
       norm === "per_slice" ? "Per-channel z-scores use nonzero brain pixels in each slice. Background stays zero." : "Brain pixels are standardized per channel according to the recorded normalization mode."],
   ];
   return <section><div className="data-stage"><SectionHeading title="Data Prep & EDA" description="Cohort composition, image preparation and the units held out during evaluation."/>
-    <figure aria-label={t("Saved MRI slices from the TCGA–LGG study")}><AxialView/><figcaption>{t("Saved MRI slices from the TCGA–LGG study")}</figcaption></figure></div>
+    <figure aria-label={t("Saved MRI slices from the TCGA–LGG study")}><AxialView/><figcaption><code>TCGA_HT_7881</code> · {t("Slice number from index.csv (1-based, sorted by slice).")}</figcaption></figure></div>
     <div className="eda-grid"><SiteDistribution index={index}/><SliceMix index={index}/></div>
     <section className="figure-card editorial-card pipeline-card"><header className="panel-cap"><h2>{t("Preprocessing pipeline")}</h2>
       <a href="#code?file=ml/dataset.py" className="source-link">ml/dataset.py <ArrowUpRight size={14}/></a></header>
@@ -51,7 +48,7 @@ export function DataSection({ report, index }) {
       })}</ol>
     </section>
     <section className="figure-card editorial-card"><h2>{t("Splitting protocols")}</h2>
-      <p className="diagram-legend">{t("Schematic split assignments")} <i className="train"/>{t("Training")} <i className="val"/>{t("Validation")} <i className="test"/>{t("Test")}</p>
+      <p className="diagram-legend">{t("Schematic split assignments")} <span><i className="train"/>{t("Training")}</span> <span><i className="val"/>{t("Validation")}</span> <span><i className="test"/>{t("Test")}</span></p>
       <div className="split-grid">{splitRules.map(([p,title,detail])=><article key={p}><ProtocolLabel name={p}/><SplitGraphic protocol={p}/>
         <small>{t(p==="A" || p==="B" ? "Boxes group slices by patient." : "Boxes group patients by TSS.")}</small>
         <h3>{t(title)}</h3><p>{t(detail)}</p></article>)}</div><a className="source-link" href="#code?file=ml/splits.py">ml/splits.py ↗</a>

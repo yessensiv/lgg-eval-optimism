@@ -7,14 +7,19 @@ import { IS_PUBLICATION, PAGES_BASE } from "../lib/publication.mjs";
 import { REPOSITORY } from "../lib/source-catalog.mjs";
 import { archiveCases } from "../lib/archive-cases.mjs";
 import { useLanguage } from "./language";
-import { ModelLabel } from "./study-ui";
+import { ModelLabel, useDashboardRecords } from "./study-ui";
+import { checkpointSites } from "../lib/predictions.mjs";
+import { MODELS } from "../lib/study.mjs";
 
 function archiveFile(name) {
   return PAGES_BASE + "/atlas/" + name;
 }
 
-export function Examples({ sample, onSample, model, onModel }) {
+export function Examples({ sample, onSample, model, onModel, served }) {
   const { t, score } = useLanguage();
+  const fold = useDashboardRecords()?.folds?.[model];
+  const sites = checkpointSites(served, fold, model);
+  const trained = sites.training === "not recorded" ? null : fold.train_sites.includes(sample.site);
   return <div className="lab-examples">
     <div className="lab-step"><span>01</span><h2>{t("Choose a slice")}</h2></div>
     <div className="lab-thumbs" role="group" aria-label={t("Examples use one patient per thumbnail.")}>
@@ -23,7 +28,7 @@ export function Examples({ sample, onSample, model, onModel }) {
         <img src={archiveFile(item.original)} alt=""/><small>{String(i+1).padStart(2,"0")}</small>
       </button>)}
     </div>
-    <div className="lab-step"><span>02</span><h2>{t("Compare models")}</h2><b>Dice</b></div>
+    <div className="lab-step"><span>02</span><h2>{t("Compare models")}</h2><b>{t("slice-level Dice")}</b></div>
     <div className="lab-models">
       {Object.entries(sample.models).map(([name,record])=>
         <button key={name} type="button" data-model={name} aria-pressed={model===name} onClick={()=>onModel(name)}>
@@ -31,10 +36,22 @@ export function Examples({ sample, onSample, model, onModel }) {
           <i aria-hidden="true"><i style={{transform:"scaleX("+record.dice+")"}}/></i>
         </button>)}
     </div>
-    <p>{t("Dice measures overlap with the reference. 1 means a perfect match, 0 means no overlap.")} {t("Scores here describe this slice only.")}</p>
+    <div className="lab-sample-context" aria-live="polite">
+      <p>{t("Protocol")} {sample.protocol} · {validSeed(sample.seed) ? t("seed {seed} · fold {fold}", sample) : t("Fold {fold}", sample)}</p>
+      <p><code>{sample.patient}</code> · {t("Slice {number}",{number:sample.slice})}</p>
+      <p>{t("Tissue source site (TSS) {site} was held out for this fold.", sample)}</p>
+      <p>{t("Example selection is not random.")}</p>
+      <p className="lab-training" data-seen={trained}>
+        {MODELS[model]} · {t("Checkpoint for uploads")}<br/>
+        {trained === null ? t("Training sites: not recorded") : trained
+          ? t("TSS {site} was in this checkpoint’s training data.", sample)
+          : t("training TSS codes: {sites}", { sites: sites.training })}
+      </p>
+    </div>
+    <p>{t("Dice measures overlap with the reference. 1 means a perfect match, 0 means no overlap.")}</p>
     <details><summary>{t("Where did these examples come from?")}</summary>
       <p>{t("Saved predictions from the TCGA–LGG test set. Each thumbnail shows a different patient. These examples stay the same when you change reports.")}</p>
-      <p>{t("Protocol")} {sample.protocol} · {validSeed(sample.seed) ? t("seed {seed} · fold {fold}", sample) : t("Fold {fold}", sample)} · {t("Slice {number}",{number:sample.slice})} · {sample.preset}</p>
+      <p><code>{sample.preset}</code></p>
       <p><a href="https://www.kaggle.com/datasets/mateuszbuda/lgg-mri-segmentation">Buda, Saha &amp; Mazurowski</a> · <a href="https://doi.org/10.7937/K9/TCIA.2016.L4LTD3TK">TCIA / TCGA</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC BY-NC-SA 4.0</a></p>
     </details>
   </div>;

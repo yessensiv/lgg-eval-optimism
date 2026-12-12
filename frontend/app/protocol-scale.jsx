@@ -21,16 +21,15 @@ function ScaleButtons({label, options, value, onChange}) {
   </div>;
 }
 
-function labelBelow(series, i, neighbors, y) {
-  const position = y(series.values[i]);
-  if (position < 18) return true;
-  if (position > 82) return false;
-  const otherNodes = neighbors.filter(row => row !== series && Number.isFinite(row.values[i]))
-    .map(row => y(row.values[i]));
-  // Each readout occupies about one tenth of the plot height. Place it on the
-  // side with more clearance from marks at this protocol.
-  const clearance = center => Math.min(...otherNodes.map(node => Math.abs(node - center)));
-  return clearance(position + 10) > clearance(position - 10);
+function labelAnchor(position, i, neighbors, y) {
+  // Reserve space for the label and marker at the shortest supported plot height.
+  const nodes = neighbors.map(row => row.values[i]).filter(Number.isFinite)
+    .map(y).filter(n => n >= 0 && n <= 100).sort((a, b) => a - b);
+  let top = position, bottom = position;
+  for (const n of nodes) if (n >= bottom && n - bottom < 21) bottom = n;
+  for (const n of nodes.reverse()) if (n <= top && top - n < 21) top = n;
+  const below = top < 18 || (bottom <= 82 && bottom - position < position - top);
+  return { below, anchor: below ? bottom : top };
 }
 
 function Series({series, selected, neighbors, y, min, max, format}) {
@@ -48,8 +47,11 @@ function Series({series, selected, neighbors, y, min, max, format}) {
     </svg>
     {series.values.map((value, i) => {
       if (!Number.isFinite(value) || value < min || value > max) return null;
+      const position = y(value);
+      const label = selected ? labelAnchor(position, i, neighbors, y) : null;
       return <span key={PROTOCOLS[i].key} aria-hidden="true" className="ps-node"
-        data-below={selected && labelBelow(series, i, neighbors, y)} style={{left:columnX(i) + "%", top:y(value) + "%"}}>
+        data-below={label?.below} style={{left:columnX(i) + "%", "--node-y":position + "%",
+          "--label-y":label ? label.anchor + "%" : undefined}}>
         <Marker model={series.model}/>
         {selected && <b>{format(value)}</b>}
       </span>;
@@ -69,7 +71,7 @@ function GapBracket({values, min, max, y}) {
   const gap = 100 * (a - b);
   const label = t("{value} pts", {value:points(gap)});
   return <div className="ps-gap" style={{"--ps-bracket-top":top + "%"}}
-    aria-label={t("Difference between pooled scores") + " A − B " + label}>
+    aria-label={t("Difference between pooled scores") + " A − B " + points(gap) + " " + t("Dice points")}>
     <i aria-hidden="true" className="ps-guide ps-guide-a" style={{top:y(a) + "%"}}/>
     <i aria-hidden="true" className="ps-guide ps-guide-b" style={{top:y(b) + "%"}}/>
     <i aria-hidden="true" className="ps-caption-lead"/>
@@ -200,7 +202,7 @@ function ProtocolPlot({series, model, onModel, focused, asPercent}) {
 
 export function ProtocolScale({report, view, onModel}) {
   const { t, score } = useLanguage();
-  const [chosenRange, setChosenRange] = useState(null);
+  const [focused, setFocused] = useState(false);
   const [asPercent, setPercent] = useState(false);
   const series = modelOrder.filter(id => report?.models?.includes(id)).map(model => ({
     model,
@@ -209,14 +211,13 @@ export function ProtocolScale({report, view, onModel}) {
   }));
   const outsideFocus = series.some(row => row.values.some(v =>
     Number.isFinite(v) && (v < focusRange[0] || v > focusRange[1])));
-  const focused = chosenRange ?? !outsideFocus;
   const rangeLabel = focusRange.map(n => score(n).slice(0, -1)).join("–");
   return <section className="protocol-scale" aria-labelledby="protocol-scale-title">
     <div className="ps-head">
       <div><h2 id="protocol-scale-title">{t("Protocol scale")}</h2>
         <p>{t("Patient-level pooled Dice")}</p></div>
       <div className="ps-controls">
-        <ScaleButtons label={t("Axis range")} value={focused} onChange={setChosenRange}
+        <ScaleButtons label={t("Axis range")} value={focused} onChange={setFocused}
           options={[[true,t("Focus") + " (" + rangeLabel + ")"],[false,"0–1"]]}/>
         <ScaleButtons label={t("Display units")} value={asPercent} onChange={setPercent}
           options={[[false,"0.xxx"],[true,"%"]]}/>

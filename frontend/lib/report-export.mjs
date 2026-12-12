@@ -20,6 +20,9 @@ export function reportDocument(report, language = "en", source) {
   const { score, percent, points, signed, probability, integer, pairSeparator } = studyFormats(language);
   const count = (v) => Number.isFinite(v) ? integer.format(v) : "—";
   const verification = report.meta?.verification;
+  const dirty = report.meta?.git_dirty;
+  const revision = [report.meta?.git_hash || "—", typeof dirty === "boolean"
+    ? "git_dirty = " + dirty : t("dirty state not recorded")].join(" · ");
   const formatTable = (headers, rows) => ({ headers: headers.map((h) => t(h)), rows });
   const showSeeds = report.models.some(model => trainingSeeds(report, model).length);
   const metrics = report.models.flatMap((model) => PROTOCOL_KEYS.flatMap((protocol) => {
@@ -32,7 +35,7 @@ export function reportDocument(report, language = "en", source) {
     disclaimer: t("Research/educational prototype. Not a medical device. Not for diagnosis."),
     metadata: [[t("Study data"), t(report.dataset === "real" ? "TCGA–LGG MRI cohort" : "Synthetic fixture")],
       [t("Patients"), count(report.index?.n_patients)], [t("Presets"), report.meta?.presets?.join(", ") || "—"],
-      [t("Recorded (UTC)"), report.meta?.date_utc || "—"], [t("Revision"), report.meta?.git_hash || "—"]],
+      [t("Recorded (UTC)"), report.meta?.date_utc || "—"], [t("Revision"), revision]],
     summary: report.models.map((model) => {
       const { state, contrast: c, seeds } = overviewData(report, source, model);
       const estimate = Number.isFinite(c?.points)

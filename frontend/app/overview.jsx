@@ -66,6 +66,7 @@ function Interval({ contrast }) {
 function Finding({ report, view, scope, busy, retry, apiError, onModel, errorStatus }) {
   const { t, language, points, integer, diagnostic, percent } = useLanguage();
   const c = view.contrast;
+  const holm = formatHolm(c?.pHolm, language);
   const hasEstimate = Number.isFinite(c?.points);
   const hasInterval = hasContrastInterval(c);
   const higher = report?.dataset === "real" && hasInterval && c.low > 0 && c.points > 0;
@@ -111,7 +112,7 @@ function Finding({ report, view, scope, busy, retry, apiError, onModel, errorSta
           </div>
           {hasInterval && <Interval contrast={c}/>}
           <div className="ov-kpi-detail">
-            {c.familySize && Number.isFinite(c.pHolm) && <span title={t("Holm p")}>p<sub>Holm</sub> = <b>{formatHolm(c.pHolm, language)}</b></span>}
+            {c.familySize && Number.isFinite(c.pHolm) && <span title={t("Holm p")}>p<sub>Holm</sub>{holm.startsWith("<") ? " " : " = "}<b>{holm}</b></span>}
             {Number.isInteger(c.familySize) && <span>{t("family = {count}", {count: integer.format(c.familySize)})}</span>}
           </div>
           {Number.isFinite(c.pairedPatients) && <p className="ov-paired-n">

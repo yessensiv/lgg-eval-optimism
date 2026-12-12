@@ -35,7 +35,8 @@ test("research sections and print preview render the opened report",()=>{
   assert.match(eda,/Distribution by TSS/); assert.match(eda,/low n/);
   assert.match(eda,/Horizontal flip/); assert.match(eda,/Hold out one TSS/);
   assert.match(render(ArchitectureSection,{report}),/22,896,417/);
-  for (const component of [RationaleSection, ArchitectureSection, ReportSection]) {
+  assert.doesNotMatch(render(ArchitectureSection,{report}),/Δ \(A − B\)/);
+  for (const component of [RationaleSection, ReportSection]) {
     const scoped = render(component, {report, source:"draft"});
     assert.match(scoped,/A − B/);
     assert.match(scoped,/\+20\.00/);
@@ -93,4 +94,55 @@ test("the localized overview and three MRI panels retain separate image sources"
   const pending = render(ScanFrames,{view:"compare",model:"unet"});
   assert.match(pending,/Awaiting segmentation/);
   assert.doesNotMatch(pending,/<img /);
+});
+
+test("initialization is tied to the run-log manifest, not the requested weights", async () => {
+  const { default: params } = await import("../public/study/model-parameters.json", { with:{type:"json"} });
+  const report = fixtureReport();
+  report.config.training.encoder_weights = null;
+  const page = render(ArchitectureSection,{ report, digest:params.reportSha256 });
+  assert.equal(page.match(/Pretrained ImageNet encoder used/g)?.length, 1);
+  assert.equal(page.match(/From scratch/g)?.length, 2);
+  assert.match(page,/individual effects cannot be separated/);
+  report.config.training.encoder_weights = "imagenet";
+  const other = render(ArchitectureSection,{ report, digest:"different" });
+  assert.doesNotMatch(other,/Pretrained ImageNet encoder used|From scratch/);
+  assert.match(other,/not recorded/);
+});
+
+test("the indexed series and the non-random examples agree with the recorded test partitions", async () => {
+  const { default: splits } = await import("../public/study/split-membership.json", { with:{type:"json"} });
+  const { archiveCases } = await import("../lib/archive-cases.mjs");
+  const { Examples } = await import("../app/slice-viewer.jsx");
+  const { DashboardRecordsProvider } = await import("../app/study-ui.jsx");
+  const series = splits.patients.map(([patient],i) => ({ patient, slices:splits.slices.filter(([p])=>i===p).map(([,n])=>n) }));
+  const candidates = series.filter(item => item.slices.length===80);
+  assert.equal(candidates.length,1);
+  const [item] = candidates;
+  const data = render(DataSection,{});
+  assert.ok(data.includes(item.patient) && data.includes("index.csv"));
+  const planes = [...data.matchAll(/axial-(\d+)\.webp/g)].map(m => Number(m[1]));
+  assert.equal(new Set(planes).size,7);
+  assert.ok(planes.every(n => item.slices[n-1]===n));
+  for (const sample of archiveCases) {
+    const i = splits.patients.findIndex(([id])=>id===sample.patient);
+    assert.equal(splits.patients[i][1], sample.site);
+    const plan = splits.plans.find(p => p.seed===sample.seed);
+    const fold = plan.protocols.C.find(f => f.fold===sample.fold);
+    assert.equal(fold.matchingSite,sample.site);
+    const idx = splits.slices.findIndex(([p,n])=>p===i && n===sample.slice);
+    assert.equal(fold.roles[idx],splits.roleCodes.test);
+    const panel = render(Examples,{sample,model:"unet"}).split("<details>")[0];
+    for(const s of [sample.patient,"Protocol C","fold "+sample.fold,"(TSS) "+sample.site,"held out","slice-level Dice",
+        "Example selection is not random.","Training sites: not recorded"]) assert.ok(panel.includes(s),s);
+  }
+  const [held,seen] = archiveCases;
+  const served = { purpose:"evaluation", dataset:"real", preset:held.preset, seed:held.seed,
+    protocol:held.protocol, fold:held.fold, checkpoint_sha256:"a".repeat(64) };
+  const record = {...served, model:"unet", train_sites:[seen.site], test_sites:[held.site]};
+  const panel = (sample,meta) => render(DashboardRecordsProvider, {records:{folds:{unet:record}},
+    children:h(Examples,{sample,model:"unet",served:meta})});
+  assert.match(panel(seen,served),/was in this checkpoint/);
+  assert.doesNotMatch(panel(held,served),/was in this checkpoint/);
+  assert.match(panel(seen,{...served,checkpoint_sha256:"b".repeat(64)}),/Training sites: not recorded/);
 });

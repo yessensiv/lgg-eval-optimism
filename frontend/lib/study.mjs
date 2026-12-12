@@ -23,6 +23,13 @@ export const CONTRASTS = [
 // browsers lack Kazakh ICU data and silently fall back to English at hydration.
 export const studyNumberLocale = language => language === "kk" ? "ru-RU" : language;
 
+export const P_DISPLAY_LIMIT = 0.0001;
+
+export function formatProbability(value, format) {
+  if (!Number.isFinite(value) || value < 0 || value > 1) return "—";
+  return value < P_DISPLAY_LIMIT ? "< " + format(P_DISPLAY_LIMIT) : format(value);
+}
+
 export function studyFormats(language) {
   const format = (options) => new Intl.NumberFormat(studyNumberLocale(language), options);
   const integer = format({ maximumFractionDigits: 0 });
@@ -30,7 +37,6 @@ export function studyFormats(language) {
   const decimal = format({ maximumSignificantDigits: 15, useGrouping: false });
   const fixed = format({ minimumFractionDigits: 3, maximumFractionDigits: 3 });
   const signedPoints = format({ minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
-  const mantissa = format({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const percentage = format({ style: "percent", maximumFractionDigits: 1 });
   const floorBound = format({ maximumSignificantDigits: 6, roundingMode: "ceil", useGrouping: false });
   const pDigits = format({ maximumSignificantDigits: 8, useGrouping: false });
@@ -39,13 +45,7 @@ export function studyFormats(language) {
   const percent = (value) => Number.isFinite(value) ? percentage.format(value) : "—";
   const signed = (value) => Number.isFinite(value) && value > 0 ? "+" + score(value) : score(value);
   const points = (value) => Number.isFinite(value) ? signedPoints.format(value).replace(/^-/, "−") : "—";
-  function probability(value) {
-    if (!(value > 0 && value < 0.001)) return score(value);
-    const [coefficient, exponent] = value.toExponential(2).split("e");
-    const superscripts = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-    const power = exponent.replace(/[-+\d]/g, (c) => c === "-" ? "⁻" : c === "+" ? "⁺" : superscripts[Number(c)]);
-    return `${mantissa.format(Number(coefficient))} × 10${power}`;
-  }
+  const probability = (value) => formatProbability(value, value < 0.001 ? pDigits.format : score);
   function permutationProbability(value, permutations, familySize) {
     if (!Number.isFinite(value)) return "—";
     if (!Number.isSafeInteger(permutations) || permutations < 1 || !Number.isSafeInteger(familySize) || familySize < 1) {
@@ -53,11 +53,11 @@ export function studyFormats(language) {
     }
     const floor = Math.min(1, familySize / (permutations + 1));
     if (Math.abs(value - floor) <= 4 * Number.EPSILON * floor) {
-      return floor < 0.001 ? "< " + score(0.001)
+      return floor < P_DISPLAY_LIMIT ? probability(floor)
         : translate(language, "≤ {value} (permutation floor)", { value: floorBound.format(floor) });
     }
     if (value < floor) return translate(language, "Inconsistent with permutation count");
-    return pDigits.format(value);
+    return formatProbability(value, pDigits.format);
   }
   function date(value) {
     const parsed = new Date(value);

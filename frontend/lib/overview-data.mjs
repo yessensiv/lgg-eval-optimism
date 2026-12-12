@@ -1,4 +1,4 @@
-import { orientedContrast, PROTOCOLS, studyNumberLocale } from "./study.mjs";
+import { formatProbability, orientedContrast, PROTOCOLS, studyNumberLocale } from "./study.mjs";
 
 const statusLabels = {
   draft: "Draft", final: "Final report", published: "Published report", uploaded: "Opened report",
@@ -77,14 +77,7 @@ export function reportSeedScope(report, t) {
     ? seedScope(first, t) : t("Training seeds vary by model");
 }
 
-// The published paired tests have no permutation floor. Keep very small
-// probabilities legible without rounding them to zero or attaching a bound.
 export function formatHolm(value, language) {
-  if (!Number.isFinite(value) || value < 0 || value > 1) return "—";
   const precise = new Intl.NumberFormat(studyNumberLocale(language), { maximumSignificantDigits: 4, useGrouping: false });
-  if (value === 0 || value >= 0.001) return precise.format(value);
-  const [mantissa, exponent] = value.toExponential(3).split("e");
-  const superscript = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-  const power = exponent.replace(/[-+\d]/g, (c) => c === "-" ? "⁻" : c === "+" ? "⁺" : superscript[Number(c)]);
-  return `${precise.format(Number(mantissa))} × 10${power}`;
+  return formatProbability(value, precise.format);
 }
